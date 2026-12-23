@@ -76,7 +76,6 @@ func (c *Client) createExec(
 		Env:          nil,
 		WorkingDir:   "",
 		Cmd:          cmd,
-		Detach:       false,
 	})
 	if err != nil {
 		return "", fmt.Errorf("create exec in container %q: %w", containerName, err)

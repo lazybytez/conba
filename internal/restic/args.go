@@ -5,6 +5,8 @@ import (
 	"strings"
 )
 
+const jsonFlag = "--json"
+
 // BuildInitArgs returns the argument slice for initialising a restic repository.
 func BuildInitArgs() []string {
 	return []string{"init"}
@@ -13,7 +15,7 @@ func BuildInitArgs() []string {
 // BuildBackupArgs returns the argument slice for backing up the given path
 // with optional tags.
 func BuildBackupArgs(path string, tags []string) []string {
-	args := []string{"backup", path, "--json"}
+	args := []string{"backup", path, jsonFlag}
 	args = appendTags(args, tags)
 
 	return args
@@ -39,7 +41,7 @@ func BuildBackupFromStdinArgs(filename string, tags []string) []string {
 // BuildSnapshotArgs returns the argument slice for listing snapshots
 // with optional tag filtering.
 func BuildSnapshotArgs(tags []string) []string {
-	args := []string{"snapshots", "--json"}
+	args := []string{"snapshots", jsonFlag}
 	args = appendTags(args, tags)
 
 	return args
@@ -51,7 +53,7 @@ func BuildSnapshotArgs(tags []string) []string {
 // restic reclaims disk space; when opts.DryRun is true, --dry-run is appended
 // so restic reports what would be forgotten without applying changes.
 func BuildForgetArgs(tags []string, policy ForgetPolicy, opts ForgetOptions) []string {
-	args := []string{"forget", "--json"}
+	args := []string{"forget", jsonFlag}
 	args = appendTags(args, tags)
 	args = appendKeep(args, "--keep-daily", policy.KeepDaily)
 	args = appendKeep(args, "--keep-weekly", policy.KeepWeekly)
@@ -106,7 +108,7 @@ func BuildCheckArgs(readData bool) []string {
 
 // BuildStatsArgs returns the argument slice for retrieving repository statistics.
 func BuildStatsArgs() []string {
-	return []string{"stats", "--json"}
+	return []string{"stats", jsonFlag}
 }
 
 // BuildDiffArgs returns the argument slice for diffing two snapshots.

@@ -16,7 +16,7 @@ vars:
   GO_IMAGE: '{{.GO_IMAGE | default "golang:1.27"}}'
   TEST_IMAGE: '{{.TEST_IMAGE | default "conba-test:latest"}}'
   # renovate: datasource=docker depName=docker.io/golangci/golangci-lint
-  LINT_IMAGE: '{{.LINT_IMAGE | default "golangci/golangci-lint:v2.11.4"}}'
+  LINT_IMAGE: '{{.LINT_IMAGE | default "golangci/golangci-lint:v2.16.0"}}'
   DOCKER_EXECUTABLE: '{{.DOCKER_EXECUTABLE | default "docker"}}'
   IMAGE_NAME: '{{.IMAGE_NAME | default "ghcr.io/lazybytez/conba"}}'
   IMAGE_TAG: '{{.IMAGE_TAG | default "edge"}}'

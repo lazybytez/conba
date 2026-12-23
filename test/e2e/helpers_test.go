@@ -101,8 +101,8 @@ func runConba(t *testing.T, cfg runConfig, args ...string) runResult {
 		return result
 	}
 
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) {
+	exitErr, ok := errors.AsType[*exec.ExitError](err)
+	if ok {
 		result.ExitCode = exitErr.ExitCode()
 
 		return result
