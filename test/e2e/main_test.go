@@ -14,7 +14,7 @@ import (
 )
 
 // envConbaBinary names the env var that points at the pre-built conba
-// binary. `make e2e` sets it to /app/bin/conba inside the runner.
+// binary. `task e2e` sets it to /app/bin/conba inside the runner.
 const envConbaBinary = "CONBA_BINARY"
 
 // binaryPath is the path to the pre-built conba binary. Populated by
@@ -38,7 +38,7 @@ var errServiceUnhealthy = errors.New("compose service is not healthy")
 // TestMain verifies the pre-built conba binary and compose fixture are
 // available, then runs the e2e suite. Exits 2 if either is missing.
 // Building the binary and bringing the fixture up is the caller's
-// responsibility (typically `make e2e`).
+// responsibility (typically `task e2e`).
 func TestMain(m *testing.M) {
 	os.Exit(runMain(m))
 }
@@ -48,7 +48,7 @@ func runMain(m *testing.M) int {
 	if path == "" {
 		fmt.Fprintf(
 			os.Stderr,
-			"e2e: %s env var is not set; run `make e2e` or set it explicitly\n",
+			"e2e: %s env var is not set; run `task e2e` or set it explicitly\n",
 			envConbaBinary,
 		)
 
@@ -74,7 +74,7 @@ func runMain(m *testing.M) int {
 		fmt.Fprintf(os.Stderr, "e2e: %v\n", err)
 		fmt.Fprintln(
 			os.Stderr,
-			"e2e: bring the fixture up with `make go/test-e2e/up` before running these tests",
+			"e2e: bring the fixture up with `task go:test-e2e:up` before running these tests",
 		)
 
 		return 2

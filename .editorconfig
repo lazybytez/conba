@@ -20,9 +20,6 @@ indent_size = 2
 [*.{js,mjs,cjs,ts,mts,cts,jsx,tsx,css,astro}]
 indent_size = 2
 
-[{Makefile,*.mk}]
-indent_style = tab
-
 [Dockerfile]
 indent_style = tab
 

@@ -1,0 +1,54 @@
+version: "3"
+
+includes:
+  test-e2e: ./e2e.yaml
+
+tasks:
+  build:
+    desc: Build the conba binary with version injection
+    cmds:
+      - >-
+        {{.DOCKER_RUN}} -e CGO_ENABLED=0 {{.GO_IMAGE}}
+        go build -buildvcs=false
+        -ldflags "-X {{.MODULE}}/internal/build.Version={{.VERSION}} -X {{.MODULE}}/internal/build.CommitSHA={{.COMMIT_SHA}} -X {{.MODULE}}/internal/build.ResticVersion={{.RESTIC_VERSION}}"
+        -o bin/conba ./cmd/conba
+
+  test-image:
+    desc: Build the test image (Go and restic)
+    cmds:
+      - >-
+        {{.DOCKER_EXECUTABLE}} build
+        --target test
+        --build-arg restic_version={{.RESTIC_VERSION}}
+        -t {{.TEST_IMAGE}}
+        -f Containerfile "$(mktemp -d)"
+
+  test:
+    desc: Run tests with race detector
+    cmds:
+      - task: test-image
+      - '{{.DOCKER_RUN}} {{.TEST_IMAGE}} go test -race -v ./...'
+
+  lint:
+    desc: Run golangci-lint, including the e2e-tagged files
+    cmds:
+      - '{{.DOCKER_RUN}} {{.LINT_IMAGE}} golangci-lint run --build-tags=e2e ./...'
+
+  coverage:
+    desc: Run tests with coverage report
+    cmds:
+      - task: test-image
+      - >-
+        {{.DOCKER_RUN}} {{.TEST_IMAGE}}
+        sh -c 'go test -race -coverprofile=coverage.out ./... && go tool cover -func=coverage.out'
+
+  fmt:
+    desc: Format code with the formatters that the lint task checks
+    cmds:
+      - '{{.DOCKER_RUN}} {{.LINT_IMAGE}} golangci-lint fmt'
+
+  clean:
+    desc: Remove build artifacts
+    cmds:
+      - rm -rf bin/
+      - rm -f coverage.out

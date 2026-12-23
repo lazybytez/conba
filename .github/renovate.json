@@ -13,11 +13,27 @@
         {
             "customType": "regex",
             "description": "Versions and images annotated with a renovate comment",
-            "managerFilePatterns": ["/(^|/)Makefile$/", "/\\.mk$/", "/(^|/)Containerfile$/"],
+            "managerFilePatterns": ["/(^|/)Containerfile$/"],
             "matchStrings": [
-                "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)(?:\\s+versioning=(?<versioning>\\S+))?\\s*\\n\\s*(?:ARG\\s+)?\\w+\\s*\\??=\\s*(?<currentValue>[^\\s:]+)\\s",
-                "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)(?:\\s+versioning=(?<versioning>\\S+))?\\s*\\n\\s*\\w+\\s*\\??=\\s*[^\\s:]+:(?<currentValue>\\S+)"
+                "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)(?:\\s+versioning=(?<versioning>\\S+))?\\s*\\n\\s*(?:ARG\\s+)?\\w+=(?<currentValue>[^\\s:]+)\\s"
             ]
+        },
+        {
+            "customType": "regex",
+            "description": "Defaults in the Taskfile annotated with a renovate comment",
+            "managerFilePatterns": ["/(^|/)Taskfile\\.yaml$/"],
+            "matchStrings": [
+                "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)\\s*\\n\\s*\\w+:\\s*'\\{\\{\\.\\w+ \\| default \"(?:[^\\s:\"]+:)?(?<currentValue>[^\\s:\"]+)\"\\}\\}'"
+            ]
+        },
+        {
+            "customType": "regex",
+            "description": "The Task version in the workflows",
+            "managerFilePatterns": ["/^\\.github/workflows/.+\\.yml$/"],
+            "matchStrings": [
+                "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)\\s*\\n\\s*\\w+:\\s*(?<currentValue>\\S+)"
+            ],
+            "extractVersionTemplate": "^v(?<version>.+)$"
         }
     ],
     "packageRules": [
@@ -28,12 +44,12 @@
             "enabled": false
         },
         {
-            "description": "The restic version is set in the Containerfile and the Makefile",
+            "description": "The restic version is set in the Containerfile and the Taskfile",
             "matchDepNames": ["docker.io/restic/restic"],
             "groupName": "restic"
         },
         {
-            "description": "The Go image is set in the Containerfile and the Makefile",
+            "description": "The Go image is set in the Containerfile and the Taskfile",
             "matchDepNames": ["docker.io/library/golang"],
             "groupName": "golang"
         },

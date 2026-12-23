@@ -221,7 +221,7 @@ func preBackupSetup(
 }
 
 // TestPreBackup_ReplaceMode_ProducesOnlyStreamSnapshot was the first
-// scenario implemented and confirmed against `make e2e` before adding the
+// scenario implemented and confirmed against `task e2e` before adding the
 // remaining cases. It verifies the spec's headline behaviour: in replace
 // mode (the default), a labeled container yields exactly one kind=stream
 // snapshot per cycle and no volume snapshot for its eligible mount, and

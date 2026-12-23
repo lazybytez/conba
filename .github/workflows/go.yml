@@ -6,6 +6,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # renovate: datasource=github-releases depName=go-task/task
+  TASK_VERSION: 3.55.0
+
 jobs:
   lint:
     name: Lint
@@ -15,8 +19,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      - name: Set up Task
+        uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2
+        with:
+          version: ${{ env.TASK_VERSION }}
+
       - name: Lint
-        run: make lint
+        run: task lint
 
   test:
     name: Test
@@ -26,8 +35,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      - name: Set up Task
+        uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2
+        with:
+          version: ${{ env.TASK_VERSION }}
+
       - name: Test
-        run: make test
+        run: task test
 
   build:
     name: Build
@@ -37,5 +51,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      - name: Set up Task
+        uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2
+        with:
+          version: ${{ env.TASK_VERSION }}
+
       - name: Build
-        run: make build
+        run: task build

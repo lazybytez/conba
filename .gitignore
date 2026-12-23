@@ -17,6 +17,9 @@ bin/
 *.test
 *.out
 
+# Task checksums
+.task/
+
 # Coverage
 coverage.out
 coverage.html

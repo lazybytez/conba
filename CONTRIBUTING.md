@@ -51,13 +51,14 @@ Format: `prefix(scope): subject` (max 50 character subject)
 
 ### Development Setup
 
-All build operations run inside Docker containers — no local Go installation required:
+All build operations run inside Docker containers via [Task](https://taskfile.dev/installation/),
+so no local Go installation is required:
 
 ```sh
-make build       # Build the binary
-make test        # Run tests with race detector
-make lint        # Run golangci-lint
-make fmt         # Format code
+task build     # Build the binary
+task test      # Run tests with race detector
+task lint      # Run golangci-lint
+task go:fmt    # Format code
 ```
 
 See the [README](README.md) for full details.
