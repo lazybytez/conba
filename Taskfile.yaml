@@ -1,0 +1,50 @@
+version: "3"
+
+includes:
+  go: ./devops/tasks/go.yaml
+  docker: ./devops/tasks/docker.yaml
+
+vars:
+  MODULE: '{{.MODULE | default "github.com/lazybytez/conba"}}'
+  VERSION: '{{.VERSION | default "edge"}}'
+  HEAD_SHA:
+    sh: git rev-parse --short HEAD 2>/dev/null || echo unknown
+  COMMIT_SHA: '{{.COMMIT_SHA | default .HEAD_SHA}}'
+  # renovate: datasource=docker depName=docker.io/restic/restic
+  RESTIC_VERSION: '{{.RESTIC_VERSION | default "0.20.0"}}'
+  # renovate: datasource=docker depName=docker.io/library/golang
+  GO_IMAGE: '{{.GO_IMAGE | default "golang:1.27"}}'
+  TEST_IMAGE: '{{.TEST_IMAGE | default "conba-test:latest"}}'
+  # renovate: datasource=docker depName=docker.io/golangci/golangci-lint
+  LINT_IMAGE: '{{.LINT_IMAGE | default "golangci/golangci-lint:v2.11.4"}}'
+  DOCKER_EXECUTABLE: '{{.DOCKER_EXECUTABLE | default "docker"}}'
+  IMAGE_NAME: '{{.IMAGE_NAME | default "ghcr.io/lazybytez/conba"}}'
+  IMAGE_TAG: '{{.IMAGE_TAG | default "edge"}}'
+  DOCKER_RUN: '{{.DOCKER_EXECUTABLE}} run --rm -v "{{.ROOT_DIR}}:/app" -w /app'
+
+tasks:
+  default:
+    desc: List available tasks
+    silent: true
+    cmds:
+      - '{{.TASK_EXE}} --list'
+
+  build:
+    desc: Alias for go:build
+    cmds:
+      - task: go:build
+
+  test:
+    desc: Alias for go:test
+    cmds:
+      - task: go:test
+
+  lint:
+    desc: Alias for go:lint
+    cmds:
+      - task: go:lint
+
+  e2e:
+    desc: Alias for go:test-e2e
+    cmds:
+      - task: go:test-e2e

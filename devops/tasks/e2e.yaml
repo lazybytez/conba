@@ -1,0 +1,42 @@
+version: "3"
+
+vars:
+  E2E_COMPOSE: '{{.DOCKER_EXECUTABLE}} compose -f test/e2e/compose.yaml'
+  # conba reads each mount source inside this container, so the volume
+  # directory, the seeded bind directory and the repository keep their host paths.
+  E2E_RUN: >-
+    {{.DOCKER_RUN}}
+    -v /var/run/docker.sock:/var/run/docker.sock
+    -v /var/lib/docker/volumes:/var/lib/docker/volumes
+    -v /var/lib/conba-e2e-bind:/var/lib/conba-e2e-bind:ro
+    -v "{{.ROOT_DIR}}:{{.ROOT_DIR}}:ro"
+    -e CONBA_BINARY=/app/bin/conba
+
+tasks:
+  default:
+    desc: Run the full e2e suite and tear the fixture down
+    cmds:
+      - task: :build
+      - task: :test-image
+      - task: up
+      - defer: { task: down }
+      - task: run
+
+  up:
+    desc: Start the e2e fixture and wait until it is healthy
+    cmds:
+      - '{{.E2E_COMPOSE}} up -d --build --wait --wait-timeout 120'
+
+  down:
+    desc: Remove the e2e fixture and its volumes
+    cmds:
+      - cmd: '{{.E2E_COMPOSE}} down -v --remove-orphans'
+        ignore_error: true
+
+  run:
+    desc: Run the e2e tests against the running fixture
+    cmds:
+      - >-
+        {{.E2E_RUN}} {{.TEST_IMAGE}}
+        gotestsum --junitfile test/e2e/junit.xml --format testname --rerun-fails=0
+        -- -tags=e2e -p 1 -count=1 ./test/e2e/...

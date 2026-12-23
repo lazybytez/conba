@@ -43,10 +43,12 @@ Clone and build:
 ```sh
 git clone https://github.com/lazybytez/conba.git
 cd conba
-make build
+task build
 ```
 
-All Make targets run inside Docker containers — no local Go installation required.
+This needs Docker and [Task](https://taskfile.dev/installation/). Some Linux
+distributions install Task as `go-task`. All tasks run inside Docker containers,
+so no local Go installation is required.
 
 Create a config file (`conba.yaml`):
 
@@ -82,7 +84,7 @@ Run a backup:
 
 ### Running the container image locally
 
-After `make docker/build`, run the built image with your local (gitignored)
+After `task docker:build`, run the built image with your local (gitignored)
 config bind-mounted in. This is the recommended way to smoke-test conba
 against the host's Docker daemon without installing the binary:
 
@@ -314,15 +316,16 @@ conba version             # Print version info
 
 ## Development
 
-All build operations run inside Docker containers via Make:
+All build operations run inside Docker containers via [Task](https://taskfile.dev):
 
 ```sh
-make build       # Build the binary
-make test        # Run tests with race detector
-make lint        # Run golangci-lint
-make coverage    # Run tests with coverage report
-make fmt         # Format code
-make clean       # Remove build artifacts
+task build          # Build the binary
+task test           # Run tests with race detector
+task lint           # Run golangci-lint
+task go:coverage    # Run tests with coverage report
+task go:fmt         # Format code
+task go:clean       # Remove build artifacts
+task --list         # List all tasks
 ```
 
 ### End-to-end tests
@@ -333,14 +336,14 @@ stack (`test/e2e/compose.yaml`) provides MySQL plus two Alpine services as
 backup targets. Run the full suite with:
 
 ```sh
-make e2e
+task e2e
 ```
 
-The target builds the test image, brings the compose fixture up, runs every
+The task builds the test image, brings the compose fixture up, runs every
 scenario inside the test image (with `/var/run/docker.sock` and
 `/var/lib/docker/volumes` mounted), then unconditionally tears the fixture
-down. Iterative loop: `make go/test-e2e/up` once, then `make go/test-e2e/run`
-repeatedly. CI runs the same target on every PR via `.github/workflows/e2e.yml`
+down. Iterative loop: `task go:test-e2e:up` once, then `task go:test-e2e:run`
+repeatedly. CI runs the same task on every PR via `.github/workflows/e2e.yml`
 and publishes per-scenario pass/fail.
 
 ### Branching
