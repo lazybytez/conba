@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/client"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/client"
 
 	"github.com/lazybytez/conba/internal/runtime"
 )
@@ -19,20 +19,14 @@ type Client struct {
 }
 
 // New creates a Docker runtime client and verifies connectivity by pinging
-// the daemon. If host is empty, the client is configured from environment
-// variables (DOCKER_HOST, etc.). Otherwise the given host is used directly.
+// the daemon at host.
 func New(ctx context.Context, host string) (*Client, error) {
-	opts := []client.Opt{
-		client.WithHost(host),
-		client.WithAPIVersionNegotiation(),
-	}
-
-	docker, err := client.NewClientWithOpts(opts...)
+	docker, err := client.New(client.WithHost(host))
 	if err != nil {
 		return nil, fmt.Errorf("create docker client: %w", err)
 	}
 
-	_, err = docker.Ping(ctx)
+	_, err = docker.Ping(ctx, client.PingOptions{NegotiateAPIVersion: true, ForceNegotiate: false})
 	if err != nil {
 		return nil, fmt.Errorf("ping docker daemon: %w", err)
 	}
@@ -42,16 +36,16 @@ func New(ctx context.Context, host string) (*Client, error) {
 
 // ListContainers returns metadata for all currently running containers.
 func (c *Client) ListContainers(ctx context.Context) ([]runtime.ContainerInfo, error) {
-	containers, err := c.docker.ContainerList(ctx, container.ListOptions{
+	containers, err := c.docker.ContainerList(ctx, client.ContainerListOptions{
 		All: false,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list docker containers: %w", err)
 	}
 
-	infos := make([]runtime.ContainerInfo, 0, len(containers))
+	infos := make([]runtime.ContainerInfo, 0, len(containers.Items))
 
-	for _, ctr := range containers {
+	for _, ctr := range containers.Items {
 		info := runtime.ContainerInfo{
 			ID:     ctr.ID,
 			Name:   containerName(ctr.Names),

@@ -44,8 +44,7 @@ linters:
     exhaustruct_v5:
       ignore-patterns:
         - "github.com/spf13/cobra\\.Command"
-        - "github.com/docker/docker/api/types/container\\.ListOptions"
-        - "github.com/docker/docker/api/types/container\\.ExecOptions"
+        - "github.com/moby/moby/client\\.ContainerListOptions"
         # configOpts is the e2e scenario struct: partial init is the design,
         # zero values fall back to defaults inside writeConfig.
         - "github.com/lazybytez/conba/test/e2e_test\\.configOpts"
