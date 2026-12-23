@@ -2,6 +2,7 @@ package restic_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -27,6 +28,7 @@ func TestResolveSnapshot_NoMatch(t *testing.T) {
 	snapshots := []restic.Snapshot{
 		{
 			ID:       "aaa",
+			ShortID:  "aaa",
 			Time:     time.Date(2024, 1, 1, 12, 0, 0, 0, time.UTC),
 			Paths:    []string{"/data"},
 			Tags:     []string{"db"},
@@ -49,6 +51,7 @@ func TestResolveSnapshot_SingleMatch(t *testing.T) {
 
 	want := restic.Snapshot{
 		ID:       "aaa",
+		ShortID:  "aaa",
 		Time:     time.Date(2024, 1, 1, 12, 0, 0, 0, time.UTC),
 		Paths:    []string{"/data"},
 		Tags:     []string{"web", "production"},
@@ -71,6 +74,7 @@ func TestResolveSnapshot_MultiMatchPicksLatest(t *testing.T) {
 
 	older := restic.Snapshot{
 		ID:       "old",
+		ShortID:  "old",
 		Time:     time.Date(2024, 1, 1, 12, 0, 0, 0, time.UTC),
 		Paths:    []string{"/data"},
 		Tags:     []string{"web"},
@@ -78,6 +82,7 @@ func TestResolveSnapshot_MultiMatchPicksLatest(t *testing.T) {
 	}
 	newer := restic.Snapshot{
 		ID:       "new",
+		ShortID:  "new",
 		Time:     time.Date(2024, 6, 1, 12, 0, 0, 0, time.UTC),
 		Paths:    []string{"/data"},
 		Tags:     []string{"web"},
@@ -85,6 +90,7 @@ func TestResolveSnapshot_MultiMatchPicksLatest(t *testing.T) {
 	}
 	middle := restic.Snapshot{
 		ID:       "mid",
+		ShortID:  "mid",
 		Time:     time.Date(2024, 3, 1, 12, 0, 0, 0, time.UTC),
 		Paths:    []string{"/data"},
 		Tags:     []string{"web"},
@@ -108,6 +114,7 @@ func TestResolveSnapshot_MultiTagAllRequired(t *testing.T) {
 
 	withOnlyOne := restic.Snapshot{
 		ID:       "one",
+		ShortID:  "one",
 		Time:     time.Date(2024, 6, 1, 12, 0, 0, 0, time.UTC),
 		Paths:    []string{"/data"},
 		Tags:     []string{"web"},
@@ -115,6 +122,7 @@ func TestResolveSnapshot_MultiTagAllRequired(t *testing.T) {
 	}
 	withBoth := restic.Snapshot{
 		ID:       "both",
+		ShortID:  "both",
 		Time:     time.Date(2024, 1, 1, 12, 0, 0, 0, time.UTC),
 		Paths:    []string{"/data"},
 		Tags:     []string{"web", "production"},
@@ -138,6 +146,7 @@ func TestResolveSnapshot_ExplicitIDMatch(t *testing.T) {
 
 	older := restic.Snapshot{
 		ID:       "old",
+		ShortID:  "old",
 		Time:     time.Date(2024, 1, 1, 12, 0, 0, 0, time.UTC),
 		Paths:    []string{"/data"},
 		Tags:     []string{"web"},
@@ -145,6 +154,7 @@ func TestResolveSnapshot_ExplicitIDMatch(t *testing.T) {
 	}
 	newer := restic.Snapshot{
 		ID:       "new",
+		ShortID:  "new",
 		Time:     time.Date(2024, 6, 1, 12, 0, 0, 0, time.UTC),
 		Paths:    []string{"/data"},
 		Tags:     []string{"web"},
@@ -168,6 +178,7 @@ func TestResolveSnapshot_ExplicitIDMismatch(t *testing.T) {
 
 	dbSnap := restic.Snapshot{
 		ID:       "aaa",
+		ShortID:  "aaa",
 		Time:     time.Date(2024, 1, 1, 12, 0, 0, 0, time.UTC),
 		Paths:    []string{"/data"},
 		Tags:     []string{"db"},
@@ -192,6 +203,7 @@ func TestResolveSnapshot_ExplicitIDNotFound(t *testing.T) {
 	snapshots := []restic.Snapshot{
 		{
 			ID:       "aaa",
+			ShortID:  "aaa",
 			Time:     time.Date(2024, 1, 1, 12, 0, 0, 0, time.UTC),
 			Paths:    []string{"/data"},
 			Tags:     []string{"web"},
@@ -214,6 +226,7 @@ func TestResolveSnapshot_NoTagsRequired(t *testing.T) {
 
 	older := restic.Snapshot{
 		ID:       "old",
+		ShortID:  "old",
 		Time:     time.Date(2024, 1, 1, 12, 0, 0, 0, time.UTC),
 		Paths:    []string{"/data"},
 		Tags:     []string{"web"},
@@ -221,6 +234,7 @@ func TestResolveSnapshot_NoTagsRequired(t *testing.T) {
 	}
 	newer := restic.Snapshot{
 		ID:       "new",
+		ShortID:  "new",
 		Time:     time.Date(2024, 6, 1, 12, 0, 0, 0, time.UTC),
 		Paths:    []string{"/data"},
 		Tags:     []string{"db"},
@@ -236,5 +250,48 @@ func TestResolveSnapshot_NoTagsRequired(t *testing.T) {
 
 	if got.ID != "new" {
 		t.Errorf("expected newest snapshot regardless of tags, got %q", got.ID)
+	}
+}
+
+func resolveCandidates() []restic.Snapshot {
+	snapshot := func(id string) restic.Snapshot {
+		return restic.Snapshot{
+			ID: id, ShortID: id[:8], Time: time.Time{},
+			Paths: nil, Tags: []string{"a=1"}, Hostname: "",
+		}
+	}
+
+	return []restic.Snapshot{
+		snapshot("1a2b3c4d5e6f7a8b"), snapshot("1a2b3c4d99887766"), snapshot("ffee001122334455"),
+	}
+}
+
+func TestResolveSnapshot_IDPrefix(t *testing.T) {
+	t.Parallel()
+
+	for _, prefix := range []string{"ff", "ffee0011", "ffee001122334455"} {
+		got, err := restic.ResolveSnapshot(resolveCandidates(), []string{"a=1"}, prefix)
+		if err != nil {
+			t.Errorf("ResolveSnapshot(%q) error = %v", prefix, err)
+		}
+
+		if got.ID != "ffee001122334455" {
+			t.Errorf("ResolveSnapshot(%q) = %q, want the full ID", prefix, got.ID)
+		}
+	}
+}
+
+func TestResolveSnapshot_AmbiguousPrefixListsCandidates(t *testing.T) {
+	t.Parallel()
+
+	_, err := restic.ResolveSnapshot(resolveCandidates(), nil, "1a2b3c4d")
+	if !errors.Is(err, restic.ErrSnapshotAmbiguous) {
+		t.Fatalf("error = %v, want ErrSnapshotAmbiguous", err)
+	}
+
+	for _, id := range []string{"1a2b3c4d5e6f7a8b", "1a2b3c4d99887766"} {
+		if !strings.Contains(err.Error(), id) {
+			t.Errorf("error %q does not name candidate %s", err, id)
+		}
 	}
 }

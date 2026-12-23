@@ -100,6 +100,7 @@ func TestExitCode_FixableByTheUser(t *testing.T) {
 		"unknown command":    runConba(t, valid, "bakcup"),
 		"unknown flag":       runConba(t, valid, "backup", "--nope"),
 		"missing argument":   runConba(t, valid, "diff", "one"),
+		"missing flag":       runConba(t, valid, "restore"),
 		"wrong password":     runConba(t, wrongPassword, "verify"),
 		"config file absent": runConbaRaw(t, valid, "-c", filepath.Join(dir, "no.yaml"), "status"),
 	} {

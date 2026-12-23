@@ -3,6 +3,7 @@ package restic
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/lazybytez/conba/internal/support/precondition"
 )
@@ -16,11 +17,14 @@ var (
 	// ErrSnapshotTagMismatch indicates an explicitly-requested snapshot ID
 	// exists but does not carry every required tag.
 	ErrSnapshotTagMismatch = precondition.New("snapshot tag mismatch")
+
+	// ErrSnapshotAmbiguous indicates an ID prefix that matches several snapshots.
+	ErrSnapshotAmbiguous = precondition.New("snapshot ID is ambiguous")
 )
 
 // ResolveSnapshot picks a snapshot from the supplied list. When explicitID
-// is non-empty, it returns the snapshot with that ID after verifying it
-// carries every tag in requiredTags. When explicitID is empty, it returns
+// is non-empty, it returns the snapshot whose ID starts with it after verifying
+// it carries every tag in requiredTags. When explicitID is empty, it returns
 // the most recent snapshot (by Time) that carries every tag in requiredTags.
 // An empty requiredTags slice matches every snapshot.
 func ResolveSnapshot(
@@ -35,25 +39,37 @@ func ResolveSnapshot(
 	return resolveLatestByTags(snapshots, requiredTags)
 }
 
-// resolveByID returns the snapshot whose ID matches explicitID, after
-// verifying it carries every required tag.
-func resolveByID(snapshots []Snapshot, requiredTags []string, explicitID string) (Snapshot, error) {
+// resolveByID returns the snapshot whose ID starts with prefix, after verifying
+// it carries every required tag.
+func resolveByID(snapshots []Snapshot, requiredTags []string, prefix string) (Snapshot, error) {
+	var matches []Snapshot
+
 	for _, snap := range snapshots {
-		if snap.ID != explicitID {
-			continue
+		if strings.HasPrefix(snap.ID, prefix) {
+			matches = append(matches, snap)
 		}
-
-		if !hasAllTags(snap, requiredTags) {
-			return Snapshot{}, fmt.Errorf(
-				"%w: snapshot %q does not carry all required tags %v",
-				ErrSnapshotTagMismatch, explicitID, requiredTags,
-			)
-		}
-
-		return snap, nil
 	}
 
-	return Snapshot{}, fmt.Errorf("%w: id %q", ErrSnapshotNotFound, explicitID)
+	switch {
+	case len(matches) == 0:
+		return Snapshot{}, fmt.Errorf("%w: id %q", ErrSnapshotNotFound, prefix)
+	case len(matches) > 1:
+		ids := make([]string, 0, len(matches))
+		for _, snap := range matches {
+			ids = append(ids, snap.ID)
+		}
+
+		return Snapshot{}, fmt.Errorf(
+			"%w: %q matches %s", ErrSnapshotAmbiguous, prefix, strings.Join(ids, ", "),
+		)
+	case !hasAllTags(matches[0], requiredTags):
+		return Snapshot{}, fmt.Errorf(
+			"%w: snapshot %q does not carry all required tags %v",
+			ErrSnapshotTagMismatch, prefix, requiredTags,
+		)
+	}
+
+	return matches[0], nil
 }
 
 // resolveLatestByTags returns the most recent snapshot (by Time) that

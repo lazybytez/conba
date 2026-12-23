@@ -4,7 +4,8 @@ import "time"
 
 // Snapshot represents a single restic snapshot as returned by `restic snapshots --json`.
 type Snapshot struct {
-	ID       string    `json:"short_id"`
+	ID       string    `json:"id"`
+	ShortID  string    `json:"short_id"`
 	Time     time.Time `json:"time"`
 	Paths    []string  `json:"paths"`
 	Tags     []string  `json:"tags"`

@@ -923,6 +923,7 @@ func TestRestoreCore_ContainerNotRunning_FriendlyMessage(t *testing.T) {
 func volumeSnapshot(id, container, volume, hostname string) restic.Snapshot {
 	return restic.Snapshot{
 		ID:       id,
+		ShortID:  id,
 		Time:     time.Now(),
 		Paths:    []string{"/var/lib/docker/volumes/" + volume + "/_data"},
 		Tags:     []string{"container=" + container, "volume=" + volume, "hostname=" + hostname},
@@ -936,6 +937,7 @@ func volumeSnapshot(id, container, volume, hostname string) restic.Snapshot {
 func streamSnapshot() restic.Snapshot {
 	return restic.Snapshot{
 		ID:       "snap1",
+		ShortID:  "snap1",
 		Time:     time.Now(),
 		Paths:    []string{"/dump.sql"},
 		Tags:     []string{"container=db", "hostname=host1", "kind=stream"},
@@ -1133,3 +1135,27 @@ var (
 	_ = bytes.Buffer{}
 	_ = discardOut{}
 )
+
+func TestRestoreCore_ExplicitSnapshotNeedsNoVolume(t *testing.T) {
+	t.Parallel()
+
+	deps := newRestoreStubs()
+	deps.hostname = testHost1
+	deps.snapshotsResult = []restic.Snapshot{
+		volumeSnapshot("snap-a", "app", "data", testHost1),
+		volumeSnapshot("snap-b", "app", "logs", testHost1),
+	}
+
+	err := cli.RunRestoreCore(context.Background(), cli.RestoreCoreOptions{
+		Container: "app", Volume: "", Snapshot: "snap-b", To: t.TempDir(), ToCommand: "",
+		Force: false, AllHosts: false, DryRun: false, PreBackupEnabled: false,
+		Reporter: report.Nop(),
+	}, deps)
+	if err != nil {
+		t.Fatalf("RunRestoreCore() error = %v", err)
+	}
+
+	if deps.restoreSnapshotID != "snap-b" {
+		t.Errorf("restored %q, want snap-b", deps.restoreSnapshotID)
+	}
+}

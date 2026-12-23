@@ -109,6 +109,7 @@ func emitSnapshots(reporter report.Reporter, snapshots []restic.Snapshot) {
 			Name:  "snapshot",
 			Fields: []report.Field{
 				report.F("id", snap.ID),
+				report.F("short_id", snap.ShortID),
 				report.F("time", format.Time(snap.Time.UTC())),
 				report.F("container", extractTag(snap.Tags, tagPrefixContainer)),
 				report.F("volume", extractTag(snap.Tags, tagPrefixVolume)),
@@ -170,7 +171,7 @@ func printSnapshots(out io.Writer, snapshots []restic.Snapshot) error {
 
 	for _, snap := range snapshots {
 		_, err = fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%s\n",
-			snap.ID,
+			snap.ShortID,
 			format.Time(snap.Time.UTC()),
 			extractTag(snap.Tags, tagPrefixContainer),
 			extractTag(snap.Tags, tagPrefixVolume),

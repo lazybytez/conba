@@ -73,7 +73,7 @@ type RestoreCoreOptions struct {
 	Container string
 	// Volume is the optional restic volume=<name> tag to restrict to.
 	Volume string
-	// Snapshot is the optional explicit restic snapshot ID.
+	// Snapshot is the optional restic snapshot ID, or the start of one.
 	Snapshot string
 	// To is the host directory to restore a volume snapshot into.
 	To string
@@ -125,7 +125,7 @@ func NewRestoreCommand() *cobra.Command {
 
 	cmd.Flags().String("container", "", "container name to restore (required)")
 	cmd.Flags().String("volume", "", "volume name to restore (volume snapshots only)")
-	cmd.Flags().String("snapshot", "", "explicit restic snapshot ID")
+	cmd.Flags().String("snapshot", "", "restic snapshot ID or the start of one")
 	cmd.Flags().String("to", "", "host directory to restore a volume snapshot into")
 	cmd.Flags().String("to-command", "", "in-container command to pipe a stream snapshot into")
 	cmd.Flags().Bool("force", false, "overwrite a non-empty restore destination")
@@ -302,7 +302,7 @@ func runVolumeRestore(
 		return fmt.Errorf("volume mode: %w", errVolumeRestoreNeedsTo)
 	}
 
-	if opts.Volume == "" {
+	if opts.Volume == "" && opts.Snapshot == "" {
 		volumes := distinctVolumes(allSnapshots, tags)
 		if len(volumes) > 1 {
 			return fmt.Errorf(

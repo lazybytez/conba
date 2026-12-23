@@ -242,9 +242,9 @@ the right restic primitive (`restic restore` for volume snapshots,
 `restic dump` piped into an in-container command for stream snapshots,
 run through the Docker API — no `docker` CLI required).
 Operators describe *what* to restore via flags. Use `conba snapshots`
-to enumerate candidates and pass `--snapshot <id>` for a
-point-in-time restore; without it, conba selects the latest
-matching snapshot.
+to enumerate candidates and pass `--snapshot <id>` (the full ID
+or the start of it) for a point-in-time restore; without it, conba
+selects the latest matching snapshot.
 
 #### Volume restore
 

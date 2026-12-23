@@ -13,14 +13,14 @@ func TestParseSnapshotsValidJSON(t *testing.T) {
 
 	input := []byte(`[
 		{
-			"short_id":"abc12345",
+			"id":"abc12345ffff","short_id":"abc12345",
 			"time":"2025-01-15T10:30:00Z",
 			"paths":["/data"],
 			"tags":["container=app","volume=data"],
 			"hostname":"backup-host"
 		},
 		{
-			"short_id":"def67890",
+			"id":"def67890ffff","short_id":"def67890",
 			"time":"2025-02-20T14:00:00Z",
 			"paths":["/logs"],
 			"tags":["container=app","volume=logs"],
@@ -113,8 +113,8 @@ func assertSnapshot(
 ) {
 	t.Helper()
 
-	if snap.ID != wantID {
-		t.Errorf("expected ID %s, got %s", wantID, snap.ID)
+	if snap.ShortID != wantID {
+		t.Errorf("expected ID %s, got %s", wantID, snap.ShortID)
 	}
 
 	if !snap.Time.Equal(wantTime) {
