@@ -326,3 +326,22 @@ func writeForeignSource(t *testing.T, suffix string) string {
 
 	return path
 }
+
+// TestForget_StreamSnapshots_FollowRetention asserts keep_daily=1 also collapses
+// the snapshots of a pre-backup command.
+func TestForget_StreamSnapshots_FollowRetention(t *testing.T) {
+	name := uniqueName(t, "conba-e2e-stream-retention")
+
+	cfg, repoPath := streamRestoreSetup(t, name, map[string]string{"conba.retention": "1d"})
+	requireSuccess(t, runConba(t, cfg, "backup"), "second conba backup")
+
+	if got := len(streamSnapshotsOf(resticSnapshots(t, repoPath))); got != 2 {
+		t.Fatalf("%d stream snapshots before forget, want 2", got)
+	}
+
+	requireSuccess(t, runConba(t, cfg, "forget"), "conba forget")
+
+	if got := len(streamSnapshotsOf(resticSnapshots(t, repoPath))); got != 1 {
+		t.Errorf("%d stream snapshots after forget, want 1", got)
+	}
+}

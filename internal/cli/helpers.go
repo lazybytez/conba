@@ -73,12 +73,15 @@ func discoverFiltered(
 
 // buildForgetOptions assembles the forget.Options literal shared by the
 // run and forget commands.
-func buildForgetOptions(hostname string, allHosts, dryRun, prune bool) forget.Options {
+func buildForgetOptions(
+	cfg *config.Config, hostname string, allHosts, dryRun, prune bool,
+) forget.Options {
 	return forget.Options{
 		Hostname: hostname,
 		AllHosts: allHosts,
 		DryRun:   dryRun,
 		Prune:    prune,
+		Streams:  cfg.PreBackupCommands.Enabled,
 	}
 }
 

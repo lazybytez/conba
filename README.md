@@ -186,6 +186,9 @@ When `pre_backup_commands.enabled` is `false` or absent (the default),
 all `conba.pre-backup.*` labels are ignored and volume backups proceed
 as usual.
 
+While the feature is enabled, `conba forget` applies the retention policy
+of the container to its stream snapshots as well.
+
 ### Example: consistent MySQL backups via mysqldump
 
 Label the mysql container with the dump command and (optionally) a
