@@ -43,6 +43,9 @@ type StreamFunc func(ctx context.Context, filename string, tags []string, stdin 
 //
 // Because EOF is never delivered on the failure path until restic has already
 // exited, there is no window in which restic could finalize a partial snapshot.
+//
+// When restic fails first, the read end is closed and the command's context is
+// cancelled, and the restic error is returned as the cause.
 func RunStream(
 	ctx context.Context,
 	spec filter.Spec,
@@ -59,8 +62,6 @@ func RunStream(
 	if err != nil {
 		return fmt.Errorf("create stream pipe for %s: %w", labeledContainer, err)
 	}
-
-	defer func() { _ = pipeRead.Close() }()
 
 	streamCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -83,12 +84,25 @@ func RunStream(
 	}()
 
 	sinkErr := streamFn(streamCtx, filename, tags, pipeRead)
+	sinkFailedFirst := sinkErr != nil && streamCtx.Err() == nil
+
+	// Without a reader a command that still writes would block forever.
+	_ = pipeRead.Close()
+
+	if sinkFailedFirst {
+		cancel()
+	}
+
 	execErr := <-execErrCh
 
 	// The sink has returned (it committed on success, or was terminated on
 	// failure). Closing the write end now is cleanup only; on the failure path
 	// the sink is already gone, so this can no longer trigger a commit.
 	_ = pipeWrite.Close()
+
+	if sinkFailedFirst {
+		execErr = nil
+	}
 
 	return streamResult(labeledContainer, execErr, sinkErr)
 }
@@ -104,9 +118,9 @@ func resolveStreamFilename(spec filter.Spec, labeledContainer string) string {
 }
 
 // streamResult collapses the command and sink outcomes into a single error.
-// The command is the root cause on the failure path, so its error takes
-// precedence: a sink error there is the expected consequence of terminating
-// restic. Both nil means the snapshot was committed.
+// A command error takes precedence, because the sink error is then only the
+// consequence of terminating restic. RunStream drops the command error when the
+// sink failed first. Both nil means the snapshot was committed.
 func streamResult(labeledContainer string, execErr, sinkErr error) error {
 	switch {
 	case execErr != nil:
