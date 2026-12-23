@@ -4,6 +4,11 @@ run:
   go: "1.26"
   timeout: 5m
 
+# The default caps hide findings past 50 per linter and 3 per message.
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
 linters:
   default: all
   # Deprecated upstream, the *_v5 and *_v2 successors stay enabled.
@@ -12,6 +17,30 @@ linters:
     - gomodguard
     - wsl
   settings:
+    errcheck:
+      check-type-assertions: true
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^(fmt\.Print(|f|ln)|print|println)$
+          msg: write through the writer or reporter handed in
+        - pattern: ^context\.(Background|TODO)$
+          msg: use the context handed in, so that cancelling reaches this call
+    gocritic:
+      enabled-tags:
+        - diagnostic
+        - style
+      disabled-checks:
+        - importShadow
+        - paramTypeCombine
+        - unnamedResult
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment
+    nolintlint:
+      require-explanation: true
+      require-specific: true
     exhaustruct_v5:
       ignore-patterns:
         - "github.com/spf13/cobra\\.Command"
@@ -34,6 +63,10 @@ linters:
 
   exclusions:
     rules:
+      - linters:
+          - forbidigo
+        path: _test\.go
+        text: use the context handed in
       - linters:
           - gochecknoglobals
         path: export_test\.go
