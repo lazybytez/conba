@@ -6,7 +6,7 @@ ARG alpine_version=3.25
 # renovate: datasource=docker depName=docker.io/restic/restic
 ARG restic_version=0.18.1
 # renovate: datasource=docker depName=docker.io/library/docker
-ARG docker_cli_version=29.8.1
+ARG docker_cli_version=29.10.2
 
 # Stage 0a: Source the pinned restic binary
 FROM docker.io/restic/restic:${restic_version} AS restic
