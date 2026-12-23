@@ -28,7 +28,7 @@ func emitDryRun(
 ) {
 	volumeCount := 0
 
-	for _, group := range groupByContainer(targets) {
+	for _, group := range discovery.GroupByContainer(targets) {
 		volumeCount += emitDryRunGroup(reporter, group, preBackupEnabled)
 	}
 
@@ -115,7 +115,7 @@ func printDryRun(out io.Writer, targets []discovery.Target, preBackupEnabled boo
 
 	var volumeCount int
 
-	for _, group := range groupByContainer(targets) {
+	for _, group := range discovery.GroupByContainer(targets) {
 		count, groupErr := writeDryRunGroup(out, group, hostname, preBackupEnabled)
 		if groupErr != nil {
 			return groupErr

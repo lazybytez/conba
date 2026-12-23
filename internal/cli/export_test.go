@@ -19,7 +19,6 @@ func PrintResult(out io.Writer, result filter.Result) error {
 // Exported aliases for unexported functions, used by tests in cli_test package.
 var (
 	ShortID                    = shortID
-	GroupByContainer           = groupByContainer
 	PrintResultWithFeatureFlag = printResultWithFeatureFlag
 	PrintExcluded              = printExcluded
 
@@ -57,10 +56,9 @@ func SnapshotFiltersTags(f SnapshotFilters) []string { return f.tags() }
 
 // Ensure function signatures stay in sync with aliases.
 var (
-	_ func(string) string                           = shortID
-	_ func([]discovery.Target) [][]discovery.Target = groupByContainer
-	_ func(io.Writer, filter.Result, bool) error    = printResultWithFeatureFlag
-	_ func(io.Writer, []filter.Exclusion) error     = printExcluded
+	_ func(string) string                        = shortID
+	_ func(io.Writer, filter.Result, bool) error = printResultWithFeatureFlag
+	_ func(io.Writer, []filter.Exclusion) error  = printExcluded
 
 	_ func(io.Writer, string, []restic.Snapshot, restic.RepoStats) error = printStatus
 	_ func(io.Writer, string) error                                      = printNotInitialized

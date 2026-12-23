@@ -157,7 +157,7 @@ func printIncluded(
 	targets []discovery.Target,
 	preBackupEnabled bool,
 ) error {
-	grouped := groupByContainer(targets)
+	grouped := discovery.GroupByContainer(targets)
 
 	for _, group := range grouped {
 		first := group[0]
@@ -276,25 +276,4 @@ func shortID(containerID string) string {
 	}
 
 	return containerID[:maxLen]
-}
-
-func groupByContainer(targets []discovery.Target) [][]discovery.Target {
-	var (
-		groups [][]discovery.Target
-		index  = make(map[string]int)
-	)
-
-	for _, target := range targets {
-		idx, exists := index[target.Container.ID]
-		if !exists {
-			idx = len(groups)
-			index[target.Container.ID] = idx
-
-			groups = append(groups, nil)
-		}
-
-		groups[idx] = append(groups[idx], target)
-	}
-
-	return groups
 }

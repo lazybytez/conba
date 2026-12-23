@@ -3,6 +3,7 @@ package discovery_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/lazybytez/conba/internal/discovery"
@@ -184,5 +185,42 @@ func TestDiscover_RuntimeError(t *testing.T) {
 
 	if !errors.Is(err, errConnectionRefused) {
 		t.Errorf("want wrapped original error, got %v", err)
+	}
+}
+
+func TestGroupByContainer_KeepsDiscoveryOrder(t *testing.T) {
+	t.Parallel()
+
+	target := func(id, mount string) discovery.Target {
+		return discovery.Target{
+			Container: runtime.ContainerInfo{ID: id, Name: "same-name", Labels: nil, Mounts: nil},
+			Mount: runtime.MountInfo{
+				Type:        runtime.MountTypeVolume,
+				Name:        mount,
+				Source:      "",
+				Destination: "",
+				ReadOnly:    false,
+			},
+		}
+	}
+
+	groups := discovery.GroupByContainer([]discovery.Target{
+		target("b", "1"), target("a", "2"), target("b", "3"),
+	})
+
+	got := make([][]string, 0, len(groups))
+
+	for _, group := range groups {
+		mounts := make([]string, 0, len(group))
+		for _, member := range group {
+			mounts = append(mounts, member.Mount.Name)
+		}
+
+		got = append(got, mounts)
+	}
+
+	want := [][]string{{"1", "3"}, {"2"}}
+	if !slices.EqualFunc(got, want, slices.Equal) {
+		t.Errorf("GroupByContainer() = %v, want %v", got, want)
 	}
 }

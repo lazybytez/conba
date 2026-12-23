@@ -45,3 +45,26 @@ func isEligible(m runtime.MountInfo) bool {
 		return false
 	}
 }
+
+// GroupByContainer partitions targets into stable per-container groups,
+// preserving discovery order within and across groups.
+func GroupByContainer(targets []Target) [][]Target {
+	var (
+		groups [][]Target
+		index  = map[string]int{}
+	)
+
+	for _, target := range targets {
+		key := target.Container.ID
+		if pos, ok := index[key]; ok {
+			groups[pos] = append(groups[pos], target)
+
+			continue
+		}
+
+		index[key] = len(groups)
+		groups = append(groups, []Target{target})
+	}
+
+	return groups
+}
