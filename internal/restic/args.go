@@ -53,7 +53,7 @@ func BuildSnapshotArgs(tags []string) []string {
 // restic reclaims disk space; when opts.DryRun is true, --dry-run is appended
 // so restic reports what would be forgotten without applying changes.
 func BuildForgetArgs(tags []string, policy ForgetPolicy, opts ForgetOptions) []string {
-	args := []string{"forget", jsonFlag}
+	args := []string{"forget", jsonFlag, "--group-by", "host,paths"}
 	args = appendTags(args, tags)
 	args = appendKeep(args, "--keep-daily", policy.KeepDaily)
 	args = appendKeep(args, "--keep-weekly", policy.KeepWeekly)
@@ -69,6 +69,11 @@ func BuildForgetArgs(tags []string, policy ForgetPolicy, opts ForgetOptions) []s
 	}
 
 	return args
+}
+
+// BuildPruneArgs returns the argument slice for reclaiming unused disk space.
+func BuildPruneArgs() []string {
+	return []string{"prune"}
 }
 
 // BuildRestoreArgs returns the argument slice for restoring snapshotID into

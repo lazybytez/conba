@@ -201,12 +201,17 @@ func runForgetDiscovery(req *forgetRequest) error {
 		return nil
 	}
 
+	prune := req.client.Prune
+	if req.flags.noPrune {
+		prune = nil
+	}
+
 	opts := buildForgetOptions(
 		req.cfg,
 		req.hostname,
 		req.flags.allHosts,
 		req.flags.dryRun,
-		!req.flags.noPrune,
+		prune,
 	)
 
 	err = forget.Run(
