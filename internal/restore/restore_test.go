@@ -128,7 +128,13 @@ func (f *fakeRuntime) ContainerRunning(_ context.Context, _ string) (bool, error
 	return f.running, f.runningErr
 }
 
-func (f *fakeRuntime) Exec(_ context.Context, name string, cmd []string, stdin io.Reader) error {
+func (f *fakeRuntime) Exec(
+	_ context.Context,
+	name string,
+	cmd []string,
+	stdin io.Reader,
+	_ io.Writer,
+) error {
 	f.execCalled = true
 	f.execName = name
 	f.execCmd = cmd
@@ -162,6 +168,7 @@ func TestRunVolume_DryRunInvokesRestoreFnAndPrints(t *testing.T) {
 		Command:    "",
 		DryRun:     true,
 		Force:      false,
+		Output:     nil,
 		Reporter:   textReporter(&buf),
 	}
 
@@ -207,6 +214,7 @@ func TestRunVolume_DryRunPropagatesError(t *testing.T) {
 		Command:    "",
 		DryRun:     true,
 		Force:      false,
+		Output:     nil,
 		Reporter:   textReporter(&buf),
 	}
 
@@ -234,6 +242,7 @@ func TestRunVolume_LiveTargetEmpty_RestoreFnInvoked(t *testing.T) {
 		Command:    "",
 		DryRun:     false,
 		Force:      false,
+		Output:     nil,
 		Reporter:   report.Nop(),
 	}
 
@@ -275,6 +284,7 @@ func TestRunVolume_LiveTargetNonEmpty_NoForce_ErrDestinationNotEmpty(t *testing.
 		Command:    "",
 		DryRun:     false,
 		Force:      false,
+		Output:     nil,
 		Reporter:   report.Nop(),
 	}
 
@@ -312,6 +322,7 @@ func TestRunVolume_LiveTargetNonEmpty_Force_RestoreFnInvoked(t *testing.T) {
 		Command:    "",
 		DryRun:     false,
 		Force:      true,
+		Output:     nil,
 		Reporter:   report.Nop(),
 	}
 
@@ -341,6 +352,7 @@ func TestRunVolume_LiveTargetMissing_RestoreFnInvoked(t *testing.T) {
 		Command:    "",
 		DryRun:     false,
 		Force:      false,
+		Output:     nil,
 		Reporter:   report.Nop(),
 	}
 
@@ -368,6 +380,7 @@ func TestRunVolume_RestoreFnError_Wrapped(t *testing.T) {
 		Command:    "",
 		DryRun:     false,
 		Force:      false,
+		Output:     nil,
 		Reporter:   report.Nop(),
 	}
 
@@ -399,6 +412,7 @@ func TestRunStream_ContainerNotRunning_ErrContainerNotRunning(t *testing.T) {
 		Command:    "mysql",
 		DryRun:     false,
 		Force:      false,
+		Output:     nil,
 		Reporter:   textReporter(&buf),
 	}
 
@@ -434,6 +448,7 @@ func TestRunStream_ContainerRunningError_Wrapped(t *testing.T) {
 		Command:    "mysql",
 		DryRun:     false,
 		Force:      false,
+		Output:     nil,
 		Reporter:   report.Nop(),
 	}
 
@@ -463,6 +478,7 @@ func TestRunStream_DryRun_PrintsAndDoesNotInvoke(t *testing.T) {
 		Command:    "mysql -uroot",
 		DryRun:     true,
 		Force:      false,
+		Output:     nil,
 		Reporter:   textReporter(&buf),
 	}
 
@@ -501,6 +517,7 @@ func TestRunStream_LivePath_BuildsArgvAndPipesPayload(t *testing.T) {
 		Command:    "mysql -uroot",
 		DryRun:     false,
 		Force:      false,
+		Output:     nil,
 		Reporter:   report.Nop(),
 	}
 
@@ -553,6 +570,7 @@ func TestRunStream_DumpFnError_WrappedWithDumpPhase(t *testing.T) {
 		Command:    "mysql",
 		DryRun:     false,
 		Force:      false,
+		Output:     nil,
 		Reporter:   report.Nop(),
 	}
 
@@ -584,6 +602,7 @@ func TestRunStream_ExecError_WrappedWithExecPhase(t *testing.T) {
 		Command:    "mysql",
 		DryRun:     false,
 		Force:      false,
+		Output:     nil,
 		Reporter:   report.Nop(),
 	}
 
@@ -630,6 +649,7 @@ func TestRunStream_CommandFailureIsTheCause(t *testing.T) {
 	err := restore.RunStream(context.Background(), restore.Options{
 		SnapshotID: "abc", Filename: "dump.sql", Container: "db", TargetPath: "",
 		Command: "load", DryRun: false, Force: false,
+		Output:   nil,
 		Reporter: report.New(report.ModeText, io.Discard, false),
 	}, dump, runtime)
 	if !errors.Is(err, errCommandExited) {
@@ -644,6 +664,6 @@ func (r *failingRuntime) ContainerRunning(context.Context, string) (bool, error)
 	return true, nil
 }
 
-func (r *failingRuntime) Exec(context.Context, string, []string, io.Reader) error {
+func (r *failingRuntime) Exec(context.Context, string, []string, io.Reader, io.Writer) error {
 	return r.err
 }

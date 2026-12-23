@@ -1104,7 +1104,13 @@ func (s *restoreStubs) ContainerRunning(_ context.Context, _ string) (bool, erro
 }
 
 // Exec implements cli.RestoreCoreDeps via the ContainerRuntime side.
-func (s *restoreStubs) Exec(_ context.Context, name string, cmd []string, stdin io.Reader) error {
+func (s *restoreStubs) Exec(
+	_ context.Context,
+	name string,
+	cmd []string,
+	stdin io.Reader,
+	_ io.Writer,
+) error {
 	captured := append([]string(nil), cmd...)
 
 	s.execCalled = true

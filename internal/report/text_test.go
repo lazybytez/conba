@@ -70,3 +70,17 @@ func stripANSI(s string) string {
 
 	return s
 }
+
+func TestTextReporter_PrefixesWarnings(t *testing.T) {
+	t.Parallel()
+
+	var buf bytes.Buffer
+
+	report.New(report.ModeText, &buf, false).Emit(report.Event{
+		Level: report.LevelWarn, Name: "x", Message: "skipped app/data",
+	})
+
+	if got := buf.String(); got != "WARNING: skipped app/data\n" {
+		t.Errorf("Emit() wrote %q", got)
+	}
+}

@@ -65,7 +65,7 @@ func runVersion(cmd *cobra.Command, _ []string) error {
 			Level:   report.LevelWarn,
 			Style:   report.StyleWarning,
 			Name:    "config.invalid",
-			Message: fmt.Sprintf("WARNING: the config was not used: %q.", configErr.Error()),
+			Message: fmt.Sprintf("the config was not used: %q.", configErr.Error()),
 			Fields:  []report.Field{report.F("error", configErr.Error())},
 		})
 	}
@@ -140,7 +140,7 @@ func emitVersion(
 			Style: report.StyleWarning,
 			Name:  "restic.version_mismatch",
 			Message: fmt.Sprintf(
-				"WARNING: installed restic %s differs from the recommended %s "+
+				"installed restic %s differs from the recommended %s "+
 					"(major/minor mismatch); behavior may differ.",
 				installed, recommended,
 			),
@@ -197,17 +197,17 @@ func resticProbeFailure(binary string, detectErr error) (string, string) {
 	switch {
 	case errors.Is(detectErr, restic.ErrResticVersionParse):
 		return "restic.version_unreadable", fmt.Sprintf(
-			"WARNING: restic at %q ran but its version output could not be read.",
+			"restic at %q ran but its version output could not be read.",
 			binary,
 		)
 	case resticBinaryAbsent(detectErr):
 		return "restic.not_found", fmt.Sprintf(
-			"WARNING: restic was not found (probed %q); conba needs restic to run.",
+			"restic was not found (probed %q); conba needs restic to run.",
 			binary,
 		)
 	default:
 		return "restic.probe_failed", fmt.Sprintf(
-			"WARNING: restic at %q was found but could not be run: %q.",
+			"restic at %q was found but could not be run: %q.",
 			binary, detectErr.Error(),
 		)
 	}
