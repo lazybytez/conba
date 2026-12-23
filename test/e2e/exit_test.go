@@ -78,3 +78,33 @@ func TestExitCode_FatalFollowsOutputFormat(t *testing.T) {
 		t.Errorf("text: stdout = %q, stderr = %q", text.Stdout, text.Stderr)
 	}
 }
+
+// TestExitCode_FixableByTheUser asserts exit code 1 for mistakes in the
+// arguments, the config and the repository setup.
+func TestExitCode_FixableByTheUser(t *testing.T) {
+	resetFixture(t)
+
+	dir := t.TempDir()
+	writePreBackupConfig(t, dir, filepath.Join(dir, "repo"), []string{"^none$"}, false)
+
+	valid := runConfig{Dir: dir, Stdin: nil, Env: nil}
+	missing := runConba(t, valid, "verify")
+	requireSuccess(t, runConba(t, valid, "init"), "conba init")
+
+	wrongPassword := runConfig{
+		Dir: dir, Stdin: nil, Env: append(os.Environ(), "CONBA_RESTIC_PASSWORD=wrong"),
+	}
+
+	for name, result := range map[string]runResult{
+		"repository missing": missing,
+		"unknown command":    runConba(t, valid, "bakcup"),
+		"unknown flag":       runConba(t, valid, "backup", "--nope"),
+		"missing argument":   runConba(t, valid, "diff", "one"),
+		"wrong password":     runConba(t, wrongPassword, "verify"),
+		"config file absent": runConbaRaw(t, valid, "-c", filepath.Join(dir, "no.yaml"), "status"),
+	} {
+		if result.ExitCode != 1 {
+			t.Errorf("%s: exit code = %d, want 1\nstderr: %s", name, result.ExitCode, result.Stderr)
+		}
+	}
+}

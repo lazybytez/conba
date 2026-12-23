@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/lazybytez/conba/internal/backup"
@@ -12,10 +11,11 @@ import (
 	"github.com/lazybytez/conba/internal/forget"
 	"github.com/lazybytez/conba/internal/restic"
 	"github.com/lazybytez/conba/internal/runtime/docker"
+	"github.com/lazybytez/conba/internal/support/precondition"
 	"go.uber.org/zap"
 )
 
-var errMissingConfig = errors.New("config not available in context")
+var errMissingConfig = precondition.New("config not available in context")
 
 // connectDocker dials the configured Docker host and returns the client
 // alongside a cleanup func suitable for `defer`. Cleanup logs (does not

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/lazybytez/conba/internal/report"
+	"github.com/lazybytez/conba/internal/support/precondition"
 	"github.com/spf13/viper"
 )
 
@@ -43,22 +44,22 @@ const configLocations = "set it in the config file (pass it with -c, or place co
 	userConfigDir + " or " + systemConfigDir + ")"
 
 // ErrInvalidLogLevel indicates a log level value that is not supported.
-var ErrInvalidLogLevel = errors.New("invalid log level")
+var ErrInvalidLogLevel = precondition.New("invalid log level")
 
 // ErrInvalidFilterPattern indicates a regex pattern that failed to compile.
-var ErrInvalidFilterPattern = errors.New("invalid filter pattern")
+var ErrInvalidFilterPattern = precondition.New("invalid filter pattern")
 
 // ErrInvalidRuntimeType indicates a runtime type value that is not supported.
-var ErrInvalidRuntimeType = errors.New("invalid runtime type")
+var ErrInvalidRuntimeType = precondition.New("invalid runtime type")
 
 // ErrMissingRepository indicates restic.repository is not configured.
-var ErrMissingRepository = errors.New(
+var ErrMissingRepository = precondition.New(
 	"restic.repository is required but not configured",
 )
 
 // ErrMissingPassword indicates neither restic.password nor
 // restic.password_file is configured.
-var ErrMissingPassword = errors.New(
+var ErrMissingPassword = precondition.New(
 	"restic.password or restic.password_file is required but not configured",
 )
 

@@ -2,7 +2,9 @@ package restic
 
 import (
 	"errors"
+	"fmt"
 
+	"github.com/lazybytez/conba/internal/support/precondition"
 	"github.com/lazybytez/conba/internal/support/stringutil"
 )
 
@@ -10,11 +12,15 @@ import (
 var (
 	// ErrRepoNotInitialized indicates the configured restic repository
 	// does not exist (or has not been initialised yet) at its location.
-	ErrRepoNotInitialized = errors.New("repository not initialized")
+	ErrRepoNotInitialized = precondition.New("repository not initialized")
 
 	// ErrRepoLocked indicates restic refused to run because another
 	// process holds the repository lock.
-	ErrRepoLocked = errors.New("repository is locked")
+	ErrRepoLocked = precondition.New("repository is locked")
+
+	// ErrWrongPassword indicates the configured password does not open the
+	// repository.
+	ErrWrongPassword = precondition.New("wrong repository password")
 
 	// ErrSourceUnreadable indicates a backup source path could not be read
 	// (does not exist, permission denied) and the target should be skipped
@@ -26,35 +32,69 @@ var (
 	ErrRepoAlreadyInitialized = errors.New("repository already initialized")
 )
 
-// Known restic stderr patterns used to classify errors.
+// Exit codes restic documents for specific failures.
+const (
+	resticExitNoRepository  = 10
+	resticExitLocked        = 11
+	resticExitWrongPassword = 12
+)
+
+// Known restic stderr patterns, for the failures restic has no exit code for
+// and for older versions that always exit with code 1.
 const (
 	msgRepoNotFound  = "Is there a repository at the following location?"
 	msgConfigMissing = "unable to open config file"
 	msgRepoUnset     = "Please specify repository location"
-	msgLockFailed    = "unable to create lock"
 	msgAlreadyLocked = "repository is already locked"
+	msgWrongPassword = "wrong password or no key found"
 	msgAlreadyInit   = "already initialized"
 	msgConfigExists  = "config file already exists"
 )
 
-// ClassifyError inspects a restic error and returns a sentinel error
-// if the failure matches a known condition. If the error is not
-// recognizable, the original error is returned unchanged.
-func ClassifyError(err error) error {
-	if err == nil {
-		return nil
+// commandError describes a restic call that exited with a non-zero status. It
+// matches ErrResticFailed and, when the cause is known, its sentinel error.
+type commandError struct {
+	command  string
+	exitCode int
+	stderr   string
+}
+
+func (e *commandError) Error() string {
+	return fmt.Sprintf("%v: %s exited with code %d: %s",
+		ErrResticFailed, e.command, e.exitCode, e.stderr)
+}
+
+func (e *commandError) Unwrap() []error {
+	kind := classify(e.exitCode, e.stderr)
+	if kind == nil {
+		return []error{ErrResticFailed}
 	}
 
-	msg := err.Error()
+	return []error{ErrResticFailed, kind}
+}
+
+// classify returns the sentinel error for a restic failure, or nil when the
+// cause is not known.
+func classify(exitCode int, stderr string) error {
+	switch exitCode {
+	case resticExitNoRepository:
+		return ErrRepoNotInitialized
+	case resticExitLocked:
+		return ErrRepoLocked
+	case resticExitWrongPassword:
+		return ErrWrongPassword
+	}
 
 	switch {
-	case stringutil.ContainsAny(msg, msgRepoNotFound, msgConfigMissing, msgRepoUnset):
-		return ErrRepoNotInitialized
-	case stringutil.ContainsAny(msg, msgLockFailed, msgAlreadyLocked):
+	case stringutil.ContainsAny(stderr, msgAlreadyLocked):
 		return ErrRepoLocked
-	case stringutil.ContainsAny(msg, msgAlreadyInit, msgConfigExists):
+	case stringutil.ContainsAny(stderr, msgWrongPassword):
+		return ErrWrongPassword
+	case stringutil.ContainsAny(stderr, msgAlreadyInit, msgConfigExists):
 		return ErrRepoAlreadyInitialized
+	case stringutil.ContainsAny(stderr, msgRepoNotFound, msgConfigMissing, msgRepoUnset):
+		return ErrRepoNotInitialized
 	default:
-		return err
+		return nil
 	}
 }

@@ -17,6 +17,7 @@ import (
 	"os"
 
 	"github.com/lazybytez/conba/internal/report"
+	"github.com/lazybytez/conba/internal/support/precondition"
 )
 
 // Mode identifies which kind of snapshot is being restored.
@@ -95,11 +96,11 @@ type Options struct {
 var (
 	// ErrDestinationNotEmpty is returned by RunVolume when the target
 	// path contains entries and Force is false.
-	ErrDestinationNotEmpty = errors.New("destination path is not empty")
+	ErrDestinationNotEmpty = precondition.New("destination path is not empty")
 
 	// ErrContainerNotRunning is returned by RunStream when the target
 	// container is not currently running.
-	ErrContainerNotRunning = errors.New("container is not running")
+	ErrContainerNotRunning = precondition.New("container is not running")
 )
 
 // RunVolume executes a volume restore. In dry-run mode it prints a

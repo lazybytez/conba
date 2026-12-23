@@ -51,6 +51,9 @@ linters:
         # report.Event is an output record built ad hoc by every command;
         # Style and Fields are optional by design.
         - "github.com/lazybytez/conba/internal/report\\.Event"
+    wrapcheck:
+      ignore-package-globs:
+        - "github.com/lazybytez/conba/internal/support/precondition"
     tagliatelle:
       case:
         rules:

@@ -14,7 +14,7 @@ func (c *Client) Init(ctx context.Context) error {
 		return nil
 	}
 
-	if errors.Is(ClassifyError(err), ErrRepoAlreadyInitialized) {
+	if errors.Is(err, ErrRepoAlreadyInitialized) {
 		return nil
 	}
 

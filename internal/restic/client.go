@@ -77,8 +77,9 @@ func (c *Client) runWithStdin(ctx context.Context, args []string, stdin io.Reade
 				zap.String("command", args[0]),
 			)
 
-			return nil, fmt.Errorf("%w: %s exited with code %d: %s",
-				ErrResticFailed, args[0], exitErr.ExitCode(), stderr)
+			return nil, &commandError{
+				command: args[0], exitCode: exitErr.ExitCode(), stderr: stderr,
+			}
 		}
 
 		return nil, fmt.Errorf("executing restic %s: %w", args[0], err)
@@ -110,8 +111,9 @@ func (c *Client) runStreaming(ctx context.Context, args []string, stdout io.Writ
 				zap.String("command", args[0]),
 			)
 
-			return fmt.Errorf("%w: %s exited with code %d: %s",
-				ErrResticFailed, args[0], exitErr.ExitCode(), sanitized)
+			return &commandError{
+				command: args[0], exitCode: exitErr.ExitCode(), stderr: sanitized,
+			}
 		}
 
 		return fmt.Errorf("executing restic %s: %w", args[0], err)

@@ -71,12 +71,10 @@ func reportStatusError(reporter report.Reporter, repo string, err error) error {
 		return handleStatusError(reporter.Out(), repo, err)
 	}
 
-	classified := restic.ClassifyError(err)
-
 	switch {
-	case errors.Is(classified, restic.ErrRepoNotInitialized):
+	case errors.Is(err, restic.ErrRepoNotInitialized):
 		emitRepoStatus(reporter, repo, "not_initialized")
-	case errors.Is(classified, restic.ErrRepoLocked):
+	case errors.Is(err, restic.ErrRepoLocked):
 		emitRepoStatus(reporter, repo, "locked")
 	default:
 		return fmt.Errorf("check repository: %w", err)
@@ -107,13 +105,11 @@ func latestSnapshotTime(snapshots []restic.Snapshot) string {
 }
 
 func handleStatusError(out io.Writer, repo string, err error) error {
-	classified := restic.ClassifyError(err)
-
-	if errors.Is(classified, restic.ErrRepoNotInitialized) {
+	if errors.Is(err, restic.ErrRepoNotInitialized) {
 		return printNotInitialized(out, repo)
 	}
 
-	if errors.Is(classified, restic.ErrRepoLocked) {
+	if errors.Is(err, restic.ErrRepoLocked) {
 		return printLocked(out, repo)
 	}
 
