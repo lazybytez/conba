@@ -4,8 +4,9 @@ vars:
   E2E_COMPOSE: '{{.DOCKER_EXECUTABLE}} compose -f test/e2e/compose.yaml'
   # conba reads each mount source inside this container, so the volume
   # directory, the seeded bind directory and the repository keep their host paths.
+  # Root, because only root may read the volume directory.
   E2E_RUN: >-
-    {{.DOCKER_RUN}}
+    {{.DOCKER_RUN_ROOT}}
     -v /var/run/docker.sock:/var/run/docker.sock
     -v /var/lib/docker/volumes:/var/lib/docker/volumes
     -v /var/lib/conba-e2e-bind:/var/lib/conba-e2e-bind:ro
@@ -36,6 +37,9 @@ tasks:
   run:
     desc: Run the e2e tests against the running fixture
     cmds:
+      # The container keeps the owner of an existing report.
+      - rm -f test/e2e/junit.xml
+      - touch test/e2e/junit.xml
       - >-
         {{.E2E_RUN}} {{.TEST_IMAGE}}
         gotestsum --junitfile test/e2e/junit.xml --format testname --rerun-fails=0

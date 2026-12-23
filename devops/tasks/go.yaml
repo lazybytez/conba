@@ -43,11 +43,9 @@ tasks:
         sh -c 'go test -race -coverprofile=coverage.out ./... && go tool cover -func=coverage.out'
 
   fmt:
-    desc: Format code
+    desc: Format code with the formatters that the lint task checks
     cmds:
-      - >-
-        {{.DOCKER_RUN}} {{.GO_IMAGE}}
-        sh -c 'gofmt -w . && if command -v goimports > /dev/null 2>&1; then goimports -w .; fi'
+      - '{{.DOCKER_RUN}} {{.LINT_IMAGE}} golangci-lint fmt'
 
   clean:
     desc: Remove build artifacts

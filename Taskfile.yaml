@@ -20,7 +20,16 @@ vars:
   DOCKER_EXECUTABLE: '{{.DOCKER_EXECUTABLE | default "docker"}}'
   IMAGE_NAME: '{{.IMAGE_NAME | default "ghcr.io/lazybytez/conba"}}'
   IMAGE_TAG: '{{.IMAGE_TAG | default "edge"}}'
-  DOCKER_RUN: '{{.DOCKER_EXECUTABLE}} run --rm -v "{{.ROOT_DIR}}:/app" -w /app'
+  LINUX_UID:
+    sh: id -u
+  LINUX_GID:
+    sh: id -g
+  # Docker Desktop maps the ownership of mounted files itself.
+  HOST_UID: '{{if eq OS "linux"}}{{.LINUX_UID}}{{else}}1000{{end}}'
+  HOST_GID: '{{if eq OS "linux"}}{{.LINUX_GID}}{{else}}1000{{end}}'
+  DOCKER_RUN_ROOT: '{{.DOCKER_EXECUTABLE}} run --rm -v "{{.ROOT_DIR}}:/app" -w /app'
+  # The images only let root write to their home and module directories.
+  DOCKER_RUN: '{{.DOCKER_RUN_ROOT}} --user {{.HOST_UID}}:{{.HOST_GID}} -e HOME=/tmp -e GOMODCACHE=/tmp/go-mod'
 
 tasks:
   default:
