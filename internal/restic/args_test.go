@@ -31,21 +31,22 @@ func TestBuildBackupArgs(t *testing.T) {
 			name: "no tags",
 			path: "/data/volumes/app",
 			tags: nil,
-			want: []string{"backup", "/data/volumes/app", "--json"},
+			want: []string{"backup", "--json", "--", "/data/volumes/app"},
 		},
 		{
 			name: "one tag",
 			path: "/data/volumes/app",
 			tags: []string{"mycontainer"},
-			want: []string{"backup", "/data/volumes/app", "--json", "--tag", "mycontainer"},
+			want: []string{"backup", "--json", "--tag", "mycontainer", "--", "/data/volumes/app"},
 		},
 		{
 			name: "multiple tags",
 			path: "/data/volumes/app",
 			tags: []string{"web", "production"},
 			want: []string{
-				"backup", "/data/volumes/app", "--json",
+				"backup", "--json",
 				"--tag", "web,production",
+				"--", "/data/volumes/app",
 			},
 		},
 	}
