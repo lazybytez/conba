@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 
 	"github.com/lazybytez/conba/internal/config"
@@ -32,7 +33,7 @@ func New(cfg config.ResticConfig, logger *zap.Logger) (*Client, error) {
 
 	return &Client{
 		binary: cfg.Binary,
-		env:    BuildEnv(cfg),
+		env:    BuildEnv(cfg, os.Environ()),
 		logger: logger,
 	}, nil
 }

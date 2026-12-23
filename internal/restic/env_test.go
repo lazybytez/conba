@@ -77,7 +77,7 @@ func TestBuildEnv_PasswordHandling(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			got := restic.BuildEnv(test.cfg)
+			got := restic.BuildEnv(test.cfg, nil)
 			if !slices.Equal(got, test.want) {
 				t.Errorf("BuildEnv() = %v, want %v", got, test.want)
 			}
@@ -93,7 +93,7 @@ func TestBuildEnv_Environment(t *testing.T) {
 		"a_restic_cache_dir": "/tmp/cache",
 	}))
 
-	got := restic.BuildEnv(cfg)
+	got := restic.BuildEnv(cfg, nil)
 	want := []string{
 		"A_RESTIC_CACHE_DIR=/tmp/cache",
 		"B_CUSTOM_VAR=two",
@@ -134,7 +134,60 @@ func TestBuildEnv_EdgeCases(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			got := restic.BuildEnv(test.cfg)
+			got := restic.BuildEnv(test.cfg, nil)
+			if !slices.Equal(got, test.want) {
+				t.Errorf("BuildEnv() = %v, want %v", got, test.want)
+			}
+		})
+	}
+}
+
+func TestBuildEnv_Inherited(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		cfg       config.ResticConfig
+		inherited []string
+		want      []string
+	}{
+		{
+			name:      "cache location variables are passed through",
+			cfg:       testResticConfig("/repo"),
+			inherited: []string{"HOME=/root", "XDG_CACHE_HOME=/var/cache"},
+			want: []string{
+				"HOME=/root",
+				"RESTIC_REPOSITORY=/repo",
+				"XDG_CACHE_HOME=/var/cache",
+			},
+		},
+		{
+			name:      "other variables are dropped",
+			cfg:       testResticConfig("/repo"),
+			inherited: []string{"MY_SECRET_TOKEN=hunter2", "HOMEBREW_PREFIX=/opt", "HOME=/root"},
+			want: []string{
+				"HOME=/root",
+				"RESTIC_REPOSITORY=/repo",
+			},
+		},
+		{
+			name: "configured environment overrides inherited values",
+			cfg: testResticConfig("/repo", withEnvironment(map[string]string{
+				"home": "/srv/conba",
+			})),
+			inherited: []string{"HOME=/root"},
+			want: []string{
+				"HOME=/srv/conba",
+				"RESTIC_REPOSITORY=/repo",
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := restic.BuildEnv(test.cfg, test.inherited)
 			if !slices.Equal(got, test.want) {
 				t.Errorf("BuildEnv() = %v, want %v", got, test.want)
 			}
