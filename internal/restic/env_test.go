@@ -147,39 +147,41 @@ func TestBuildEnv_Inherited(t *testing.T) {
 
 	tests := []struct {
 		name      string
-		cfg       config.ResticConfig
 		inherited []string
 		want      []string
 	}{
 		{
-			name:      "cache location variables are passed through",
-			cfg:       testResticConfig("/repo"),
-			inherited: []string{"HOME=/root", "XDG_CACHE_HOME=/var/cache"},
+			name:      "names restic and its helpers need",
+			inherited: []string{"HOME=/root", "PATH=/bin", "TMPDIR=/t", "XDG_CACHE_HOME=/c"},
+			want:      []string{"HOME=/root", "PATH=/bin", "TMPDIR=/t", "XDG_CACHE_HOME=/c"},
+		},
+		{
+			name: "backend and network variables",
+			inherited: []string{
+				"AWS_ACCESS_KEY_ID=a=b",
+				"RCLONE_CONFIG=/r",
+				"RESTIC_CACHE_DIR=/c",
+				"no_proxy=n",
+			},
 			want: []string{
-				"HOME=/root",
-				"RESTIC_REPOSITORY=/repo",
-				"XDG_CACHE_HOME=/var/cache",
+				"AWS_ACCESS_KEY_ID=a=b",
+				"RCLONE_CONFIG=/r",
+				"RESTIC_CACHE_DIR=/c",
+				"no_proxy=n",
 			},
 		},
 		{
-			name:      "other variables are dropped",
-			cfg:       testResticConfig("/repo"),
-			inherited: []string{"MY_SECRET_TOKEN=hunter2", "HOMEBREW_PREFIX=/opt", "HOME=/root"},
-			want: []string{
-				"HOME=/root",
-				"RESTIC_REPOSITORY=/repo",
-			},
+			name:      "unrelated variables are dropped",
+			inherited: []string{"MY_SECRET_TOKEN=x", "HOMEBREW=y", "MY_AWS_KEY=z", "CONBA_X=1"},
+			want:      nil,
 		},
 		{
-			name: "configured environment overrides inherited values",
-			cfg: testResticConfig("/repo", withEnvironment(map[string]string{
-				"home": "/srv/conba",
-			})),
-			inherited: []string{"HOME=/root"},
-			want: []string{
-				"HOME=/srv/conba",
-				"RESTIC_REPOSITORY=/repo",
+			name: "repository and password only come from the config",
+			inherited: []string{
+				"RESTIC_REPOSITORY=/other", "RESTIC_REPOSITORY_FILE=/f", "RESTIC_PASSWORD=x",
+				"RESTIC_PASSWORD_FILE=/p", "RESTIC_PASSWORD_COMMAND=cat /p",
 			},
+			want: nil,
 		},
 	}
 
@@ -187,10 +189,28 @@ func TestBuildEnv_Inherited(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			got := restic.BuildEnv(test.cfg, test.inherited)
-			if !slices.Equal(got, test.want) {
-				t.Errorf("BuildEnv() = %v, want %v", got, test.want)
+			configured := []string{"RESTIC_PASSWORD=from-config", "RESTIC_REPOSITORY=/repo"}
+			want := slices.Sorted(slices.Values(slices.Concat(configured, test.want)))
+
+			cfg := testResticConfig("/repo", withPassword("from-config"))
+
+			got := restic.BuildEnv(cfg, test.inherited)
+			if !slices.Equal(got, want) {
+				t.Errorf("BuildEnv() = %v, want %v", got, want)
 			}
 		})
+	}
+}
+
+func TestBuildEnv_ConfiguredEnvironmentBeatsInherited(t *testing.T) {
+	t.Parallel()
+
+	cfg := testResticConfig("/repo", withEnvironment(map[string]string{"aws_region": "config"}))
+
+	got := restic.BuildEnv(cfg, []string{"AWS_REGION=process"})
+	want := []string{"AWS_REGION=config", "RESTIC_REPOSITORY=/repo"}
+
+	if !slices.Equal(got, want) {
+		t.Errorf("BuildEnv() = %v, want %v", got, want)
 	}
 }
