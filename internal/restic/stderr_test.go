@@ -1,6 +1,7 @@
 package restic_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -12,7 +13,7 @@ func TestSanitizeStderr_RedactsCredentials(t *testing.T) {
 
 	in := []byte("  Fatal: repo at s3:https://KEY:SECRET@host/bucket unreachable\n")
 
-	got := restic.SanitizeStderr(in)
+	got := restic.SanitizeStderr(in, false)
 
 	if strings.Contains(got, "SECRET") {
 		t.Errorf("sanitized stderr still contains the secret: %q", got)
@@ -32,7 +33,7 @@ func TestSanitizeStderr_BoundsLongOutput(t *testing.T) {
 
 	in := []byte(strings.Repeat("x", 10*1024) + "TAIL")
 
-	got := restic.SanitizeStderr(in)
+	got := restic.SanitizeStderr(in, false)
 
 	const maxWithMarker = 4*1024 + 64
 	if len(got) > maxWithMarker {
@@ -45,5 +46,29 @@ func TestSanitizeStderr_BoundsLongOutput(t *testing.T) {
 
 	if !strings.Contains(got, "truncated") {
 		t.Errorf("truncated output should be marked, got %q", got[:20])
+	}
+}
+
+func TestCommandFailure_FloodedStderrStaysSafe(t *testing.T) {
+	t.Parallel()
+
+	url := "s3:https://KEY:" + strings.Repeat("SECRET", 400) + "@host/bucket"
+	stderr := strings.Repeat("retry "+url+"\n", 200) + "Fatal: gave up"
+
+	_, err := failingClient(t, 1, stderr).Snapshots(context.Background(), nil)
+	if err == nil {
+		t.Fatal("Snapshots() = nil, want an error")
+	}
+
+	if strings.Contains(err.Error(), "SECRET") {
+		t.Error("the error contains a part of the secret")
+	}
+
+	if !strings.HasSuffix(err.Error(), "Fatal: gave up") {
+		t.Error("the error lost the end of the output")
+	}
+
+	if !strings.Contains(err.Error(), "truncated") {
+		t.Error("the error does not say that output was cut")
 	}
 }

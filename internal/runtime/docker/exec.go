@@ -10,6 +10,7 @@ import (
 	"github.com/moby/moby/client"
 
 	"github.com/lazybytez/conba/internal/runtime"
+	"github.com/lazybytez/conba/internal/support/tail"
 )
 
 // stderrTailCap bounds the stderr captured from an exec. A chatty failing
@@ -20,6 +21,9 @@ const stderrTailCap = 4 * 1024
 // errExecNonZeroExit is the sentinel returned when an in-container command
 // exits non-zero. Callers match it with errors.Is to abort dependent work.
 var errExecNonZeroExit = errors.New("exec command exited non-zero")
+
+// errStdin marks a failure to pass stdin to the in-container command.
+var errStdin = errors.New("pass stdin to exec")
 
 // Compile-time assertion that *Client satisfies the capability interface.
 var _ runtime.CommandExecer = (*Client)(nil)
@@ -42,9 +46,9 @@ func (c *Client) Exec(
 		return err
 	}
 
-	stderrTail, err := c.runExec(ctx, execID, stdin, stdout)
-	if err != nil {
-		return err
+	stderrTail, runErr := c.runExec(ctx, execID, stdin, stdout)
+	if runErr != nil && !errors.Is(runErr, errStdin) {
+		return runErr
 	}
 
 	inspect, err := c.docker.ExecInspect(ctx, execID, client.ExecInspectOptions{})
@@ -52,7 +56,12 @@ func (c *Client) Exec(
 		return fmt.Errorf("inspect exec in container %q: %w", container, err)
 	}
 
-	return execExitError(inspect.ExitCode, stderrTail)
+	err = execExitError(inspect.ExitCode, stderrTail)
+	if err != nil {
+		return err
+	}
+
+	return runErr
 }
 
 // createExec issues the exec-create call and returns the resulting exec ID.
@@ -84,7 +93,8 @@ func (c *Client) createExec(
 }
 
 // runExec attaches to the exec stream, pumps stdin when provided, demultiplexes
-// stdout/stderr, and returns the bounded stderr tail.
+// stdout/stderr, and returns the bounded stderr tail. A stdin error is returned
+// together with the tail, because a command that exits early causes one too.
 func (c *Client) runExec(
 	ctx context.Context,
 	execID string,
@@ -111,7 +121,7 @@ func (c *Client) runExec(
 		stdoutTarget = stdout
 	}
 
-	stderrTail := newTailWriter(stderrTailCap)
+	stderrTail := tail.NewBuffer(stderrTailCap)
 
 	_, err = stdcopy.StdCopy(stdoutTarget, stderrTail, resp.Reader)
 
@@ -125,7 +135,7 @@ func (c *Client) runExec(
 
 	err = <-stdinErrCh
 	if err != nil {
-		return nil, err
+		return stderrTail.Bytes(), fmt.Errorf("%w: %w", errStdin, err)
 	}
 
 	return stderrTail.Bytes(), nil
@@ -221,49 +231,4 @@ func execExitError(exitCode int, stderrTail []byte) error {
 		exitCode,
 		stderrTail,
 	)
-}
-
-// tailWriter is an io.Writer that retains only the last cap bytes written to
-// it. It is used to capture a bounded stderr tail so a failing command that
-// floods stderr cannot exhaust memory.
-type tailWriter struct {
-	buf []byte
-	cap int
-}
-
-// newTailWriter creates a tailWriter that keeps at most capBytes bytes.
-func newTailWriter(capBytes int) *tailWriter {
-	return &tailWriter{
-		buf: make([]byte, 0, capBytes),
-		cap: capBytes,
-	}
-}
-
-// Write appends data, discarding all but the trailing cap bytes. It reports
-// the full length of data as written so it never signals a short write.
-func (t *tailWriter) Write(data []byte) (int, error) {
-	total := len(data)
-
-	if t.cap <= 0 {
-		return total, nil
-	}
-
-	if len(data) >= t.cap {
-		t.buf = append(t.buf[:0], data[len(data)-t.cap:]...)
-
-		return total, nil
-	}
-
-	t.buf = append(t.buf, data...)
-	if len(t.buf) > t.cap {
-		t.buf = append(t.buf[:0], t.buf[len(t.buf)-t.cap:]...)
-	}
-
-	return total, nil
-}
-
-// Bytes returns the currently retained tail. The returned slice aliases the
-// internal buffer and must not be mutated by the caller.
-func (t *tailWriter) Bytes() []byte {
-	return t.buf
 }

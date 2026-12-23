@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/lazybytez/conba/internal/logging"
+	"go.uber.org/zap/zapcore"
 )
 
 func TestNew(t *testing.T) {
@@ -56,5 +57,20 @@ func TestNew(t *testing.T) {
 				t.Fatal("New() returned nil logger")
 			}
 		})
+	}
+}
+
+func TestNew_JSONKeepsRepeatedMessages(t *testing.T) {
+	t.Parallel()
+
+	logger, err := logging.New("info", true, false)
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+
+	for i := range 150 {
+		if logger.Check(zapcore.WarnLevel, "same message") == nil {
+			t.Fatalf("message %d was dropped", i+1)
+		}
 	}
 }
