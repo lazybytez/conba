@@ -39,7 +39,7 @@ jobs:
 
       - name: Publish test report
         if: always()
-        uses: dorny/test-reporter@a43b3a5f7366b97d083190328d2c652e1a8b6aa2 # v3
+        uses: dorny/test-reporter@14de1c42f731ff496d1e7aab59552145f4d84f13 # v3
         with:
           name: e2e-scenarios
           path: test/e2e/junit.xml
