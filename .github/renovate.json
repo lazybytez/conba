@@ -36,6 +36,11 @@
             "description": "The Go image is set in the Containerfile and the Makefile",
             "matchDepNames": ["docker.io/library/golang"],
             "groupName": "golang"
+        },
+        {
+            "description": "The e2e fixture uses MySQL LTS releases only",
+            "matchDepNames": ["docker.io/library/mysql"],
+            "allowedVersions": "/^(8\\.4|9\\.7)\\./"
         }
     ]
 }
