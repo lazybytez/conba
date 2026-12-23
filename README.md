@@ -348,7 +348,7 @@ The log on stderr uses the same format. Text is colored on a terminal, unless
 | --- | --- |
 | `0` | Everything succeeded |
 | `1` | Something the user can fix: a wrong argument, an invalid config, a wrong password, or a repository that is locked or not initialized |
-| `2` | Some volumes failed, others succeeded |
+| `2` | Some volumes failed, others succeeded. `conba run` still applies the retention then |
 | `3` | Every volume failed, conba was interrupted, or an unexpected error |
 
 ### Restic version check

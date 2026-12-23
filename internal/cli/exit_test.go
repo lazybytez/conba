@@ -57,6 +57,14 @@ func TestExitCode_TargetFailures(t *testing.T) {
 			want: 2,
 		},
 		{
+			name: "partial backup, then total forget failure",
+			err: errors.Join(
+				&backup.RunError{Succeeded: 1, Skipped: 0, Failed: 1},
+				&forget.RunError{Succeeded: 0, Skipped: 0, Failed: 2, Prune: nil},
+			),
+			want: 3,
+		},
+		{
 			name: "wrapped backup error stays classified",
 			err: fmt.Errorf(
 				"run backup: %w", &backup.RunError{Succeeded: 3, Skipped: 0, Failed: 1},
