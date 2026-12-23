@@ -96,6 +96,10 @@ func Run(
 		case outcomeFailed:
 			totals.failed++
 		}
+
+		if ctx.Err() != nil {
+			return fmt.Errorf("forget interrupted: %w", ctx.Err())
+		}
 	}
 
 	emitSummary(reporter, opts.DryRun, totals.succeeded, totals.skipped, totals.failed)

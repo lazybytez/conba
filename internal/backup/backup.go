@@ -92,7 +92,7 @@ func (c *counts) add(o targetOutcome) {
 // (replace mode) or run alongside the stream (alongside mode).
 //
 // Returns a *RunError (matchable via errors.Is(err, ErrTargetsFailed)) if any
-// target failed.
+// target failed, or the context error when ctx is cancelled during the cycle.
 func Run(
 	ctx context.Context,
 	targets []discovery.Target,
@@ -107,6 +107,10 @@ func Run(
 
 	for _, group := range groupByContainer(targets) {
 		runGroup(ctx, group, opts, reporter, &totals)
+
+		if ctx.Err() != nil {
+			return fmt.Errorf("backup interrupted: %w", ctx.Err())
+		}
 	}
 
 	reporter.Emit(report.Event{
@@ -216,6 +220,10 @@ func runVolumeOnly(
 	totals *counts,
 ) {
 	for _, target := range group {
+		if ctx.Err() != nil {
+			return
+		}
+
 		totals.add(runTarget(ctx, target, backupFn, hostname, reporter))
 	}
 }
@@ -299,9 +307,7 @@ func runVolumesForLabeledGroup(
 		return
 	}
 
-	for _, target := range group {
-		totals.add(runTarget(ctx, target, backupFn, hostname, reporter))
-	}
+	runVolumeOnly(ctx, group, backupFn, hostname, reporter, totals)
 }
 
 // runTarget backs up a single target and returns the outcome.

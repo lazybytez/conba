@@ -102,6 +102,10 @@ func (c *Client) runExec(
 	}
 	defer resp.Close()
 
+	// Reads from the attached stream ignore ctx.
+	stop := context.AfterFunc(ctx, resp.Close)
+	defer stop()
+
 	stdinErrCh := pumpStdin(execStdin{attach: &resp}, stdin)
 
 	stdoutTarget := io.Discard
@@ -112,6 +116,11 @@ func (c *Client) runExec(
 	stderrTail := newTailWriter(stderrTailCap)
 
 	_, err = stdcopy.StdCopy(stdoutTarget, stderrTail, resp.Reader)
+
+	if ctx.Err() != nil {
+		return nil, fmt.Errorf("exec interrupted: %w", ctx.Err())
+	}
+
 	if err != nil {
 		return nil, fmt.Errorf("read exec output stream: %w", err)
 	}

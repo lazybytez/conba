@@ -807,3 +807,30 @@ func TestRun_SkipMessageFormat(t *testing.T) {
 		t.Errorf("want skip line to contain mount destination '/myvol', got %q", skipLine)
 	}
 }
+
+func TestRun_StopsWhenInterrupted(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	calls := 0
+	backupFn := func(context.Context, string, []string) error {
+		calls++
+
+		cancel()
+
+		return errBackup
+	}
+	targets := []discovery.Target{
+		makeTarget("app", "/a", "a"), makeTarget("app", "/b", "b"), makeTarget("db", "/c", "c"),
+	}
+
+	err := backup.Run(ctx, targets, optsFor(backupFn, nilStreamFn(), false, "host"),
+		textReporter(&bytes.Buffer{}))
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("Run() error = %v, want context.Canceled", err)
+	}
+
+	if calls != 1 {
+		t.Errorf("backed up %d targets after the interrupt, want none", calls-1)
+	}
+}

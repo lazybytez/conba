@@ -4,9 +4,12 @@ package e2e_test
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
 
 // TestRun_FreshRepo_FullCycle verifies that `conba run` against a non-existent
@@ -131,4 +134,96 @@ func TestRun_NoForget_SkipsForgetPhase(t *testing.T) {
 	requireSnapshotCount(t, snaps, containerApp, 2)
 	requireSnapshotCount(t, snaps, containerMySQL, 4)
 	requireSnapshotCount(t, snaps, containerBindExcluded, 2)
+}
+
+// TestRun_InterruptedDuringDump_LeavesNoLock asserts a signal ends a running
+// pre-backup command, exits 3 and leaves neither a lock nor a snapshot. A
+// terminal sends Ctrl+C to the whole process group, so restic gets it as well.
+func TestRun_InterruptedDuringDump_LeavesNoLock(t *testing.T) {
+	t.Run("SIGTERM to conba", func(t *testing.T) {
+		requireCleanInterrupt(t, func(pid int) error { return syscall.Kill(pid, syscall.SIGTERM) })
+	})
+	t.Run("SIGINT to the process group", func(t *testing.T) {
+		requireCleanInterrupt(t, func(pid int) error { return syscall.Kill(-pid, syscall.SIGINT) })
+	})
+}
+
+func requireCleanInterrupt(t *testing.T, interrupt func(pid int) error) {
+	t.Helper()
+
+	name := uniqueName(t, "conba-e2e-interrupt")
+
+	startPreBackupContainer(t, preBackupContainerOpts{
+		Name:       name,
+		VolumeName: name + "-data",
+		Labels: map[string]string{
+			"conba.pre-backup.command": "echo partial; touch /data/started; sleep 25",
+		},
+	})
+
+	cfg, repoPath := preBackupSetup(t, []string{"^" + name + "$"}, true)
+
+	cmd := exec.CommandContext(t.Context(), binaryPath,
+		"--config", filepath.Join(cfg.Dir, conbaConfigFilename), "backup")
+	//nolint:exhaustruct_v5 // most fields are not relevant here
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+
+	err := cmd.Start()
+	if err != nil {
+		t.Fatalf("start conba: %v", err)
+	}
+
+	waitForLock(t, repoPath)
+
+	err = interrupt(cmd.Process.Pid)
+	if err != nil {
+		t.Fatalf("signal conba: %v", err)
+	}
+
+	started := time.Now()
+	_ = cmd.Wait()
+
+	if elapsed := time.Since(started); elapsed > 5*time.Second {
+		t.Errorf("conba took %s to stop", elapsed)
+	}
+
+	if code := cmd.ProcessState.ExitCode(); code != 3 {
+		t.Errorf("exit code = %d, want 3", code)
+	}
+
+	if locks := lockCount(t, repoPath); locks != 0 {
+		t.Errorf("%d lock(s) left in the repository", locks)
+	}
+
+	if snaps := resticSnapshots(t, repoPath); len(snaps) != 0 {
+		t.Errorf("%d snapshot(s) after an interrupted backup, want none", len(snaps))
+	}
+}
+
+func lockCount(t *testing.T, repoPath string) int {
+	t.Helper()
+
+	entries, err := os.ReadDir(filepath.Join(repoPath, "locks"))
+	if err != nil {
+		t.Fatalf("read locks: %v", err)
+	}
+
+	return len(entries)
+}
+
+// waitForLock waits until restic works on the repository.
+func waitForLock(t *testing.T, repoPath string) {
+	t.Helper()
+
+	deadline := time.Now().Add(dockerCommandTimeout)
+
+	for time.Now().Before(deadline) {
+		if lockCount(t, repoPath) > 0 {
+			return
+		}
+
+		time.Sleep(50 * time.Millisecond)
+	}
+
+	t.Fatal("restic did not lock the repository")
 }
