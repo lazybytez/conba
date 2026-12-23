@@ -66,9 +66,11 @@ func evaluate(target discovery.Target, cfg config.DiscoveryConfig) (string, bool
 		return "excluded by conba.enabled=false label", true
 	}
 
-	forceIncluded := isEnabledByLabel(target)
+	if matched, value := matchesExcludeList(target, cfg); matched {
+		return "matched exclude list: " + value, true
+	}
 
-	if !forceIncluded {
+	if !isEnabledByLabel(target) {
 		if reason, excluded := evaluateContainerFilters(target, cfg); excluded {
 			return reason, true
 		}
@@ -95,10 +97,6 @@ func evaluateContainerFilters(
 ) (string, bool) {
 	if !matchesIncludeList(target, cfg) {
 		return "not in include list", true
-	}
-
-	if matched, value := matchesExcludeList(target, cfg); matched {
-		return "matched exclude list: " + value, true
 	}
 
 	if cfg.OptInOnly {
