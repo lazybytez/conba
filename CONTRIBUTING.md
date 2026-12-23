@@ -62,3 +62,9 @@ task go:fmt    # Format code
 ```
 
 See the [README](README.md) for full details.
+
+## Releases
+
+Every push to `main` publishes the image `ghcr.io/lazybytez/conba:edge`. A tag such as
+`v1.2.3` publishes the images `v1.2.3`, `v1.2` and `latest`, and a GitHub release with
+binaries for Linux. Run `task release:snapshot` to build the same archives locally.

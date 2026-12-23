@@ -13,6 +13,7 @@ Thumbs.db
 
 # Go build output
 bin/
+dist/
 *.exe
 *.test
 *.out

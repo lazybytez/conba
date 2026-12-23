@@ -1,22 +1,19 @@
-# Global ARGs: single source of truth for base image versions
-# renovate: datasource=docker depName=docker.io/library/golang
-ARG go_version=1.27
-# renovate: datasource=docker depName=docker.io/library/alpine
-ARG alpine_version=3.25
-# renovate: datasource=docker depName=docker.io/restic/restic
-ARG restic_version=0.20.0
-# renovate: datasource=docker depName=docker.io/library/docker
-ARG docker_cli_version=29.10.2
-
 # Stage 0a: Source the pinned restic binary
-FROM docker.io/restic/restic:${restic_version} AS restic
+FROM docker.io/restic/restic:0.20.0 AS restic
+
+# The binary of the build platform reports the version, so that no emulation is
+# needed. The build fails when the output does not contain a version.
+FROM --platform=$BUILDPLATFORM docker.io/restic/restic:0.20.0 AS restic-version
+
+RUN restic version | sed -n 's|^restic \([0-9]*\.[0-9]*\.[0-9]*\) .*|\1|p' > /restic-version && \
+    grep -q . /restic-version
 
 # Stage 0b: Source the pinned Docker CLI binary (and the compose plugin)
-FROM docker.io/library/docker:${docker_cli_version}-cli AS docker-cli
+FROM docker.io/library/docker:29.10.2-cli AS docker-cli
 
 # Stage 1: Test image. Debian-based for CGO (required by -race detector).
 # Runs as root: needs Docker socket + /var/lib/docker/volumes access.
-FROM docker.io/library/golang:${go_version} AS test
+FROM docker.io/library/golang:1.27 AS test
 
 # Copy restic + docker CLI + docker compose plugin from the pinned upstreams
 COPY --from=restic --link /usr/bin/restic /usr/bin/restic
@@ -32,11 +29,12 @@ RUN go install gotest.tools/gotestsum@${gotestsum_version} && \
     docker compose version
 
 # Stage 2: Build the conba binary
-FROM docker.io/library/golang:${go_version} AS builder
+FROM --platform=$BUILDPLATFORM docker.io/library/golang:1.27 AS builder
 
 ARG app_version=edge
 ARG build_commit_sha=unknown
-ARG restic_version
+ARG TARGETOS
+ARG TARGETARCH
 
 WORKDIR /build
 
@@ -44,14 +42,15 @@ COPY --link go.mod go.sum ./
 RUN go mod download && go mod verify
 
 COPY --link . .
-RUN CGO_ENABLED=0 go build -buildvcs=false \
-    -ldflags "-X github.com/lazybytez/conba/internal/build.Version=${app_version} -X github.com/lazybytez/conba/internal/build.CommitSHA=${build_commit_sha} -X github.com/lazybytez/conba/internal/build.RecommendedResticVersion=${restic_version}" \
+COPY --from=restic-version /restic-version /restic-version
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -buildvcs=false \
+    -ldflags "-X github.com/lazybytez/conba/internal/build.Version=${app_version} -X github.com/lazybytez/conba/internal/build.CommitSHA=${build_commit_sha} -X github.com/lazybytez/conba/internal/build.RecommendedResticVersion=$(cat /restic-version)" \
     -o /build/conba ./cmd/conba
 
 # Stage 3: Minimal runtime image
 # Runs as root: conba needs access to the Docker socket (root:docker 660)
 # and /var/lib/docker/volumes (root-owned) to snapshot container volumes.
-FROM docker.io/library/alpine:${alpine_version} AS base
+FROM docker.io/library/alpine:3.25 AS base
 
 RUN apk add --no-cache tini && \
     rm -rf /var/cache/apk/* /tmp/*

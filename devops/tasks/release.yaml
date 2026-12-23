@@ -1,0 +1,26 @@
+version: "3"
+
+vars:
+  GORELEASER: >-
+    {{.DOCKER_RUN}}
+    -e GITHUB_TOKEN
+    -e RESTIC_VERSION={{.RESTIC_VERSION}}
+    {{.GORELEASER_IMAGE}}
+
+tasks:
+  check:
+    desc: Validate the GoReleaser config
+    cmds:
+      - '{{.GORELEASER}} check'
+
+  snapshot:
+    desc: Build the release archives into dist/ without publishing them
+    cmds:
+      - '{{.GORELEASER}} release --snapshot --clean'
+
+  publish:
+    desc: Publish the GitHub release of the current tag (used by CI)
+    requires:
+      vars: [GITHUB_TOKEN]
+    cmds:
+      - '{{.GORELEASER}} release --clean'

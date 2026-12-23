@@ -3,6 +3,7 @@ version: "3"
 includes:
   go: ./devops/tasks/go.yaml
   docker: ./devops/tasks/docker.yaml
+  release: ./devops/tasks/release.yaml
 
 vars:
   MODULE: '{{.MODULE | default "github.com/lazybytez/conba"}}'
@@ -10,8 +11,9 @@ vars:
   HEAD_SHA:
     sh: git rev-parse --short HEAD 2>/dev/null || echo unknown
   COMMIT_SHA: '{{.COMMIT_SHA | default .HEAD_SHA}}'
-  # renovate: datasource=docker depName=docker.io/restic/restic
-  RESTIC_VERSION: '{{.RESTIC_VERSION | default "0.20.0"}}'
+  BUNDLED_RESTIC_VERSION:
+    sh: sed -n 's|^FROM docker.io/restic/restic:\([0-9.]*\).*|\1|p' Containerfile
+  RESTIC_VERSION: '{{.RESTIC_VERSION | default .BUNDLED_RESTIC_VERSION}}'
   # renovate: datasource=docker depName=docker.io/library/golang
   GO_IMAGE: '{{.GO_IMAGE | default "golang:1.27"}}'
   TEST_IMAGE: '{{.TEST_IMAGE | default "conba-test:latest"}}'
@@ -19,6 +21,8 @@ vars:
   LINT_IMAGE: '{{.LINT_IMAGE | default "golangci/golangci-lint:v2.16.0"}}'
   # renovate: datasource=go depName=golang.org/x/vuln
   GOVULNCHECK_VERSION: '{{.GOVULNCHECK_VERSION | default "v1.11.0"}}'
+  # renovate: datasource=docker depName=docker.io/goreleaser/goreleaser
+  GORELEASER_IMAGE: '{{.GORELEASER_IMAGE | default "goreleaser/goreleaser:v2.20.7"}}'
   DOCKER_EXECUTABLE: '{{.DOCKER_EXECUTABLE | default "docker"}}'
   IMAGE_NAME: '{{.IMAGE_NAME | default "ghcr.io/lazybytez/conba"}}'
   IMAGE_TAG: '{{.IMAGE_TAG | default "edge"}}'

@@ -1,0 +1,33 @@
+version: 2
+
+project_name: conba
+
+builds:
+  - main: ./cmd/conba
+    binary: conba
+    env:
+      - CGO_ENABLED=0
+    goos: [linux]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+      - -buildvcs=false
+    ldflags:
+      - -s -w
+      - -X github.com/lazybytez/conba/internal/build.Version={{ .Tag }}
+      - -X github.com/lazybytez/conba/internal/build.CommitSHA={{ .ShortCommit }}
+      - -X github.com/lazybytez/conba/internal/build.RecommendedResticVersion={{ .Env.RESTIC_VERSION }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  use: github-native
+
+release:
+  prerelease: auto
