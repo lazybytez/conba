@@ -212,8 +212,8 @@ func readConfigFile(viperInstance *viper.Viper, cfgFile string) error {
 		return nil
 	}
 
-	var lookupErr viper.ConfigFileNotFoundError
-	if !errors.As(err, &lookupErr) {
+	_, notFound := errors.AsType[viper.ConfigFileNotFoundError](err)
+	if !notFound {
 		return fmt.Errorf("reading config: %w", err)
 	}
 

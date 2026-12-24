@@ -430,8 +430,8 @@ func dockerExecAllowFail(t *testing.T, name string, args ...string) dockerExecRe
 		return result
 	}
 
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) {
+	exitErr, ok := errors.AsType[*exec.ExitError](err)
+	if ok {
 		result.ExitCode = exitErr.ExitCode()
 
 		return result

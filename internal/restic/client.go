@@ -55,8 +55,8 @@ func (c *Client) runWithStdin(ctx context.Context, args []string, stdin io.Reade
 
 	out, err := cmd.Output()
 	if err != nil {
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) {
+		exitErr, ok := errors.AsType[*exec.ExitError](err)
+		if ok {
 			stderr := exitErr.Stderr
 			c.logger.Warn("restic stderr",
 				zap.String("stderr", string(stderr)),
@@ -90,8 +90,8 @@ func (c *Client) runStreaming(ctx context.Context, args []string, stdout io.Writ
 
 	err := cmd.Run()
 	if err != nil {
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) {
+		exitErr, ok := errors.AsType[*exec.ExitError](err)
+		if ok {
 			c.logger.Warn("restic stderr",
 				zap.String("stderr", stderr.String()),
 				zap.String("command", args[0]),
