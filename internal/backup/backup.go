@@ -100,7 +100,7 @@ func Run(
 // preserving discovery order within and across groups.
 func groupByContainer(targets []discovery.Target) [][]discovery.Target {
 	var (
-		groups []([]discovery.Target)
+		groups [][]discovery.Target
 		index  = map[string]int{}
 	)
 
