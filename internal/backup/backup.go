@@ -12,6 +12,11 @@ import (
 	"github.com/lazybytez/conba/internal/runtime"
 )
 
+const (
+	eventStream = "backup.stream"
+	eventTarget = "backup.target"
+)
+
 // ErrTargetsFailed is returned by Run when one or more backup targets fail.
 var ErrTargetsFailed = errors.New("backup targets failed")
 
@@ -174,7 +179,7 @@ func runGroup(
 		reporter.Emit(report.Event{
 			Level: report.LevelError,
 			Style: report.StyleError,
-			Name:  "backup.stream",
+			Name:  eventStream,
 			Message: fmt.Sprintf(
 				"Failed %s stream: invalid pre-backup labels: %v", first.Container.Name, err,
 			),
@@ -231,7 +236,7 @@ func runStreamOnce(
 		reporter.Emit(report.Event{
 			Level:   report.LevelError,
 			Style:   report.StyleError,
-			Name:    "backup.stream",
+			Name:    eventStream,
 			Message: fmt.Sprintf("Failed %s stream: %v", containerName, err),
 			Fields: []report.Field{
 				report.F("container", containerName),
@@ -248,7 +253,7 @@ func runStreamOnce(
 	reporter.Emit(report.Event{
 		Level:   report.LevelInfo,
 		Style:   report.StyleSuccess,
-		Name:    "backup.stream",
+		Name:    eventStream,
 		Message: fmt.Sprintf("Backed up %s stream", containerName),
 		Fields: []report.Field{
 			report.F("container", containerName),
@@ -275,7 +280,7 @@ func runVolumesForLabeledGroup(
 		for _, target := range group {
 			reporter.Emit(report.Event{
 				Level: report.LevelInfo,
-				Name:  "backup.target",
+				Name:  eventTarget,
 				Message: fmt.Sprintf(
 					"Skipped %s/%s: replaced by pre-backup stream",
 					target.Container.Name, target.Mount.Name,
@@ -311,7 +316,7 @@ func runTarget(
 		reporter.Emit(report.Event{
 			Level: report.LevelWarn,
 			Style: report.StyleWarning,
-			Name:  "backup.target",
+			Name:  eventTarget,
 			Message: fmt.Sprintf(
 				"Skipped %s/%s: no source path", target.Container.Name, target.Mount.Name,
 			),
@@ -336,7 +341,7 @@ func runTarget(
 	reporter.Emit(report.Event{
 		Level:   report.LevelInfo,
 		Style:   report.StyleSuccess,
-		Name:    "backup.target",
+		Name:    eventTarget,
 		Message: fmt.Sprintf("Backed up %s/%s", target.Container.Name, target.Mount.Name),
 		Fields: []report.Field{
 			report.F("container", target.Container.Name),
@@ -359,7 +364,7 @@ func reportTargetError(
 		reporter.Emit(report.Event{
 			Level: report.LevelWarn,
 			Style: report.StyleWarning,
-			Name:  "backup.target",
+			Name:  eventTarget,
 			Message: fmt.Sprintf(
 				"WARN: skipping %s/%s: source unreadable (%v)",
 				target.Container.Name, target.Mount.Destination, err,
@@ -378,7 +383,7 @@ func reportTargetError(
 	reporter.Emit(report.Event{
 		Level:   report.LevelError,
 		Style:   report.StyleError,
-		Name:    "backup.target",
+		Name:    eventTarget,
 		Message: fmt.Sprintf("Failed %s/%s: %v", target.Container.Name, target.Mount.Name, err),
 		Fields: []report.Field{
 			report.F("container", target.Container.Name),

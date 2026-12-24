@@ -14,6 +14,8 @@ import (
 	"github.com/lazybytez/conba/internal/restic"
 )
 
+const eventTarget = "forget.target"
+
 // Func is the signature for a forget operation on a tag set with a
 // policy and options. Mirrors restic.Client.Forget so tests can inject
 // a stub.
@@ -123,7 +125,7 @@ func runTarget(
 		reporter.Emit(report.Event{
 			Level: report.LevelError,
 			Style: report.StyleError,
-			Name:  "forget.target",
+			Name:  eventTarget,
 			Message: fmt.Sprintf(
 				"Failed %s/%s: invalid retention label %q: %v",
 				target.Container.Name, target.Mount.Name, raw, err,
@@ -142,7 +144,7 @@ func runTarget(
 	if source == ResolutionNone {
 		reporter.Emit(report.Event{
 			Level: report.LevelInfo,
-			Name:  "forget.target",
+			Name:  eventTarget,
 			Message: fmt.Sprintf(
 				"Skipped %s/%s: no retention policy configured (label empty, global empty)",
 				target.Container.Name, target.Mount.Name,
@@ -179,7 +181,7 @@ func applyForget(
 		reporter.Emit(report.Event{
 			Level:   report.LevelError,
 			Style:   report.StyleError,
-			Name:    "forget.target",
+			Name:    eventTarget,
 			Message: fmt.Sprintf("Failed %s/%s: %v", target.Container.Name, target.Mount.Name, err),
 			Fields: []report.Field{
 				report.F("container", target.Container.Name),
@@ -200,7 +202,7 @@ func applyForget(
 	reporter.Emit(report.Event{
 		Level:   report.LevelInfo,
 		Style:   report.StyleSuccess,
-		Name:    "forget.target",
+		Name:    eventTarget,
 		Message: fmt.Sprintf("%s %s/%s", verb, target.Container.Name, target.Mount.Name),
 		Fields: []report.Field{
 			report.F("container", target.Container.Name),

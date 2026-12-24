@@ -12,6 +12,8 @@ import (
 	"github.com/lazybytez/conba/internal/report"
 )
 
+const eventBackupPlan = "backup.plan"
+
 func formatTags(tags []string) string {
 	return strings.Join(tags, ", ")
 }
@@ -52,7 +54,7 @@ func emitDryRunGroup(
 
 	reporter.Emit(report.Event{
 		Level: report.LevelInfo,
-		Name:  "backup.plan",
+		Name:  eventBackupPlan,
 		Fields: []report.Field{
 			report.F("container", first.Container.Name),
 			report.F("action", "run_command"),
@@ -68,7 +70,7 @@ func emitDryRunGroup(
 	for _, target := range group {
 		reporter.Emit(report.Event{
 			Level: report.LevelInfo,
-			Name:  "backup.plan",
+			Name:  eventBackupPlan,
 			Fields: []report.Field{
 				report.F("container", target.Container.Name),
 				report.F("volume", target.Mount.Name),
@@ -85,7 +87,7 @@ func emitDryRunVolumes(reporter report.Reporter, group []discovery.Target) int {
 	for _, target := range group {
 		reporter.Emit(report.Event{
 			Level: report.LevelInfo,
-			Name:  "backup.plan",
+			Name:  eventBackupPlan,
 			Fields: []report.Field{
 				report.F("container", target.Container.Name),
 				report.F("volume", target.Mount.Name),
