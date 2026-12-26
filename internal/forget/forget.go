@@ -23,7 +23,7 @@ type Func func(
 	tags []string,
 	policy restic.ForgetPolicy,
 	opts restic.ForgetOptions,
-) error
+) (restic.ForgetSummary, error)
 
 // Options bundles the per-run flags that don't belong in the per-target
 // loop.
@@ -230,7 +230,7 @@ func applyForget(
 ) targetOutcome {
 	resticOpts := restic.ForgetOptions{Prune: false, DryRun: opts.DryRun}
 
-	err := forgetFn(ctx, scope.tags, ToResticPolicy(policy), resticOpts)
+	summary, err := forgetFn(ctx, scope.tags, ToResticPolicy(policy), resticOpts)
 	if err != nil {
 		reporter.Emit(report.Event{
 			Level:   report.LevelError,
@@ -246,18 +246,15 @@ func applyForget(
 		return outcomeFailed
 	}
 
-	verb := "Forgot from"
-	if opts.DryRun {
-		verb = "Would forget from"
-	}
-
 	reporter.Emit(report.Event{
 		Level:   report.LevelInfo,
 		Style:   report.StyleSuccess,
 		Name:    scope.event(),
-		Message: fmt.Sprintf("%s %s", verb, scope.name()),
+		Message: Describe(summary, opts.DryRun) + " of " + scope.name(),
 		Fields: scope.fields(
 			report.F("outcome", "success"),
+			report.F("removed", summary.Removed),
+			report.F("kept", summary.Kept),
 			report.F("dry_run", opts.DryRun),
 		),
 	})
@@ -311,4 +308,16 @@ func emitSummary(reporter report.Reporter, dryRun bool, succeeded, skipped, fail
 			report.F("dry_run", dryRun),
 		},
 	})
+}
+
+// Describe returns summary as the start of a sentence, for example
+// "Forgot 2 of 9 snapshots".
+func Describe(summary restic.ForgetSummary, dryRun bool) string {
+	verb := "Forgot"
+	if dryRun {
+		verb = "Would forget"
+	}
+
+	return fmt.Sprintf("%s %d of %d snapshots",
+		verb, summary.Removed, summary.Removed+summary.Kept)
 }

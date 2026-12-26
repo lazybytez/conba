@@ -66,11 +66,11 @@ func NewForgetCommand() *cobra.Command {
 	cmd.Flags().Bool("all-hosts", false,
 		"operate across all hostnames in the repo (default: current host only)")
 	cmd.Flags().String("container", "",
-		"surgical: restrict to snapshots tagged container=<name>")
+		"restrict to snapshots tagged container=<name>")
 	cmd.Flags().String("volume", "",
-		"surgical: restrict to snapshots tagged volume=<name>")
+		"restrict to snapshots tagged volume=<name>")
 	cmd.Flags().StringArray("tag", nil,
-		"surgical: restrict to snapshots tagged <key>=<value> (repeatable)")
+		"restrict to snapshots tagged <key>=<value> (repeatable)")
 
 	return cmd
 }
@@ -129,22 +129,21 @@ func runForgetSurgical(req *forgetRequest) error {
 	policy := forget.ToResticPolicy(req.cfg.Retention)
 	opts := restic.ForgetOptions{Prune: !req.flags.noPrune, DryRun: req.flags.dryRun}
 
-	err := req.client.Forget(req.cmd.Context(), tags, policy, opts)
+	summary, err := req.client.Forget(req.cmd.Context(), tags, policy, opts)
 	if err != nil {
-		return fmt.Errorf("surgical forget: %w", err)
-	}
-
-	message := "Surgical forget complete."
-	if req.flags.dryRun {
-		message = "Surgical forget complete (dry-run)."
+		return fmt.Errorf("apply retention: %w", err)
 	}
 
 	req.reporter.Emit(report.Event{
 		Level:   report.LevelInfo,
 		Style:   report.StyleSuccess,
 		Name:    "forget.surgical",
-		Message: message,
-		Fields:  []report.Field{report.F("dry_run", req.flags.dryRun)},
+		Message: forget.Describe(summary, req.flags.dryRun) + ".",
+		Fields: []report.Field{
+			report.F("removed", summary.Removed),
+			report.F("kept", summary.Kept),
+			report.F("dry_run", req.flags.dryRun),
+		},
 	})
 
 	return nil
