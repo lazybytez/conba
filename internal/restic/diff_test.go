@@ -22,14 +22,14 @@ func TestDiff_Success(t *testing.T) {
 	dataDir := t.TempDir()
 	createTestFile(t, dataDir, "first.txt", "first")
 
-	err = client.Backup(context.Background(), dataDir, []string{"first"})
+	_, err = client.Backup(context.Background(), dataDir, []string{"first"})
 	if err != nil {
 		t.Fatalf("first backup failed: %v", err)
 	}
 
 	createTestFile(t, dataDir, "second.txt", "second")
 
-	err = client.Backup(context.Background(), dataDir, []string{"second"})
+	_, err = client.Backup(context.Background(), dataDir, []string{"second"})
 	if err != nil {
 		t.Fatalf("second backup failed: %v", err)
 	}

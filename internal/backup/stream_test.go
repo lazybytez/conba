@@ -12,6 +12,7 @@ import (
 
 	"github.com/lazybytez/conba/internal/backup"
 	"github.com/lazybytez/conba/internal/filter"
+	"github.com/lazybytez/conba/internal/restic"
 )
 
 var (
@@ -68,7 +69,7 @@ type fakeSink struct {
 }
 
 func (s *fakeSink) fn() backup.StreamFunc {
-	return func(ctx context.Context, filename string, tags []string, stdin io.Reader) error {
+	return func(ctx context.Context, filename string, tags []string, stdin io.Reader) (restic.BackupSummary, error) {
 		s.filename = filename
 		s.tags = tags
 
@@ -88,19 +89,19 @@ func (s *fakeSink) fn() backup.StreamFunc {
 		case <-ctx.Done():
 			s.killed = true
 
-			return fmt.Errorf("fake sink terminated: %w", ctx.Err())
+			return restic.BackupSummary{}, fmt.Errorf("fake sink terminated: %w", ctx.Err())
 		case result := <-done:
 			s.received = result.data
 
 			if result.err != nil {
 				s.readErr = result.err
 
-				return fmt.Errorf("fake sink read: %w", result.err)
+				return restic.BackupSummary{}, fmt.Errorf("fake sink read: %w", result.err)
 			}
 
 			s.completed = true
 
-			return nil
+			return testSummary(), nil
 		}
 	}
 }
@@ -129,7 +130,7 @@ func TestRunStream_CmdIsShDashC(t *testing.T) {
 	execer := &fakeExecer{container: "", cmd: nil, payload: []byte("dump"), err: nil}
 	sink := newSink()
 
-	err := backup.RunStream(context.Background(), spec, "mysql", "host01", execer, sink.fn())
+	_, err := backup.RunStream(context.Background(), spec, "mysql", "host01", execer, sink.fn())
 	if err != nil {
 		t.Fatalf("want nil error, got %v", err)
 	}
@@ -158,7 +159,7 @@ func TestRunStream_SuccessPayloadFlows(t *testing.T) {
 	execer := &fakeExecer{container: "", cmd: nil, payload: payload, err: nil}
 	sink := newSink()
 
-	err := backup.RunStream(context.Background(), spec, "myapp", "host01", execer, sink.fn())
+	_, err := backup.RunStream(context.Background(), spec, "myapp", "host01", execer, sink.fn())
 	if err != nil {
 		t.Fatalf("want nil error, got %v", err)
 	}
@@ -193,7 +194,7 @@ func TestRunStream_FailingExecAborts(t *testing.T) {
 	execer := &fakeExecer{container: "", cmd: nil, payload: []byte("partial"), err: errExec}
 	sink := newSink()
 
-	err := backup.RunStream(context.Background(), spec, "myapp", "host01", execer, sink.fn())
+	_, err := backup.RunStream(context.Background(), spec, "myapp", "host01", execer, sink.fn())
 	if err == nil {
 		t.Fatal("want error, got nil")
 	}
@@ -224,7 +225,7 @@ func TestRunStream_DefaultFilename(t *testing.T) {
 	execer := &fakeExecer{container: "", cmd: nil, payload: nil, err: nil}
 	sink := newSink()
 
-	err := backup.RunStream(context.Background(), spec, "myapp", "host01", execer, sink.fn())
+	_, err := backup.RunStream(context.Background(), spec, "myapp", "host01", execer, sink.fn())
 	if err != nil {
 		t.Fatalf("want nil error, got %v", err)
 	}
@@ -247,7 +248,7 @@ func TestRunStream_CustomFilename(t *testing.T) {
 	execer := &fakeExecer{container: "", cmd: nil, payload: nil, err: nil}
 	sink := newSink()
 
-	err := backup.RunStream(context.Background(), spec, "mysql", "host01", execer, sink.fn())
+	_, err := backup.RunStream(context.Background(), spec, "mysql", "host01", execer, sink.fn())
 	if err != nil {
 		t.Fatalf("want nil error, got %v", err)
 	}
@@ -270,7 +271,7 @@ func TestRunStream_TagsMatchHelper(t *testing.T) {
 	execer := &fakeExecer{container: "", cmd: nil, payload: nil, err: nil}
 	sink := newSink()
 
-	err := backup.RunStream(context.Background(), spec, "mysql", "host01", execer, sink.fn())
+	_, err := backup.RunStream(context.Background(), spec, "mysql", "host01", execer, sink.fn())
 	if err != nil {
 		t.Fatalf("want nil error, got %v", err)
 	}
@@ -293,13 +294,13 @@ func TestRunStream_PropagatesSinkError(t *testing.T) {
 
 	execer := &fakeExecer{container: "", cmd: nil, payload: []byte("data"), err: nil}
 
-	sinkFn := func(_ context.Context, _ string, _ []string, stdin io.Reader) error {
+	sinkFn := func(_ context.Context, _ string, _ []string, stdin io.Reader) (restic.BackupSummary, error) {
 		_, _ = io.Copy(io.Discard, stdin)
 
-		return errStream
+		return restic.BackupSummary{}, errStream
 	}
 
-	err := backup.RunStream(context.Background(), spec, "myapp", "host01", execer, sinkFn)
+	_, err := backup.RunStream(context.Background(), spec, "myapp", "host01", execer, sinkFn)
 	if err == nil {
 		t.Fatal("want error, got nil")
 	}
@@ -322,16 +323,27 @@ func TestRunStream_SinkFailsWithoutReading(t *testing.T) {
 		payload:   bytes.Repeat([]byte("x"), 256*1024),
 		err:       nil,
 	}
-	sink := func(context.Context, string, []string, io.Reader) error { return errSinkEarly }
+	sink := func(context.Context, string, []string, io.Reader) (restic.BackupSummary, error) {
+		return restic.BackupSummary{}, errSinkEarly
+	}
 
 	done := make(chan error, 1)
 
 	go func() {
-		done <- backup.RunStream(
+		_, err := backup.RunStream(
 			context.Background(),
-			filter.Spec{Command: "dump", Mode: filter.ModeReplace, Filename: "", RestoreCommand: ""},
-			"db", "host", execer, sink,
+			filter.Spec{
+				Command:        "dump",
+				Mode:           filter.ModeReplace,
+				Filename:       "",
+				RestoreCommand: "",
+			},
+			"db",
+			"host",
+			execer,
+			sink,
 		)
+		done <- err
 	}()
 
 	select {
