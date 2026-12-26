@@ -31,7 +31,8 @@ type Options struct {
 	Hostname string
 	AllHosts bool
 	DryRun   bool
-	Prune    bool
+	// Prune reclaims disk space once, after all targets. Nil skips it.
+	Prune func(ctx context.Context) error
 	// Streams also applies retention to the snapshots of pre-backup commands.
 	Streams bool
 }
@@ -42,18 +43,33 @@ var ErrTargetsFailed = errors.New("forget targets failed")
 
 // RunError reports how a forget cycle ended, carrying per-outcome counts so
 // callers can distinguish a partial failure from a total one. It satisfies
-// errors.Is(err, ErrTargetsFailed).
+// errors.Is(err, ErrTargetsFailed). Prune is the error of the final prune, if any.
 type RunError struct {
 	Succeeded int
 	Skipped   int
 	Failed    int
+	Prune     error
 }
 
 // Error implements error.
 func (e *RunError) Error() string {
 	total := e.Succeeded + e.Skipped + e.Failed
 
-	return fmt.Sprintf("%d of %d target(s) failed", e.Failed, total)
+	message := fmt.Sprintf("%d of %d target(s) failed", e.Failed, total)
+	if e.Prune == nil {
+		return message
+	}
+
+	if e.Failed == 0 {
+		return fmt.Sprintf("prune: %v", e.Prune)
+	}
+
+	return fmt.Sprintf("%s, prune: %v", message, e.Prune)
+}
+
+// Unwrap returns the error of the final prune.
+func (e *RunError) Unwrap() error {
+	return e.Prune
 }
 
 // Is reports that a RunError matches the ErrTargetsFailed sentinel.
@@ -69,6 +85,17 @@ const (
 	outcomeSkipped
 	outcomeFailed
 )
+
+func (e *RunError) add(outcome targetOutcome) {
+	switch outcome {
+	case outcomeSucceeded:
+		e.Succeeded++
+	case outcomeSkipped:
+		e.Skipped++
+	case outcomeFailed:
+		e.Failed++
+	}
+}
 
 // Run iterates targets, resolves effective retention per target, and
 // calls forgetFn once per target, and once for the stream snapshots of a
@@ -87,36 +114,58 @@ func Run(
 		return nil
 	}
 
-	totals := struct{ succeeded, skipped, failed int }{succeeded: 0, skipped: 0, failed: 0}
+	result := &RunError{Succeeded: 0, Skipped: 0, Failed: 0, Prune: nil}
 
 	for _, scope := range buildScopes(targets, opts) {
 		if scope.firstOfContainer {
 			warnEmptyLabel(scope.target, reporter)
 		}
 
-		switch runScope(ctx, scope, forgetFn, globalRetention, opts, reporter) {
-		case outcomeSucceeded:
-			totals.succeeded++
-		case outcomeSkipped:
-			totals.skipped++
-		case outcomeFailed:
-			totals.failed++
-		}
+		result.add(runScope(ctx, scope, forgetFn, globalRetention, opts, reporter))
 
 		if ctx.Err() != nil {
 			return fmt.Errorf("forget interrupted: %w", ctx.Err())
 		}
 	}
 
-	emitSummary(reporter, opts.DryRun, totals.succeeded, totals.skipped, totals.failed)
+	emitSummary(reporter, opts.DryRun, result.Succeeded, result.Skipped, result.Failed)
 
-	if totals.failed > 0 {
-		return &RunError{
-			Succeeded: totals.succeeded,
-			Skipped:   totals.skipped,
-			Failed:    totals.failed,
-		}
+	if opts.Prune != nil && !opts.DryRun && result.Succeeded > 0 {
+		result.Prune = runPrune(ctx, opts.Prune, reporter)
 	}
+
+	if result.Failed > 0 || result.Prune != nil {
+		return result
+	}
+
+	return nil
+}
+
+func runPrune(
+	ctx context.Context, prune func(context.Context) error, reporter report.Reporter,
+) error {
+	err := prune(ctx)
+	if err != nil {
+		reporter.Emit(report.Event{
+			Level:   report.LevelError,
+			Style:   report.StyleError,
+			Name:    "forget.prune",
+			Message: fmt.Sprintf("Failed prune: %v", err),
+			Fields: []report.Field{
+				report.F("outcome", "failed"), report.F("error", err.Error()),
+			},
+		})
+
+		return err
+	}
+
+	reporter.Emit(report.Event{
+		Level:   report.LevelInfo,
+		Style:   report.StyleSuccess,
+		Name:    "forget.prune",
+		Message: "Pruned the repository.",
+		Fields:  []report.Field{report.F("outcome", "success")},
+	})
 
 	return nil
 }
@@ -179,7 +228,7 @@ func applyForget(
 	opts Options,
 	reporter report.Reporter,
 ) targetOutcome {
-	resticOpts := restic.ForgetOptions{Prune: opts.Prune, DryRun: opts.DryRun}
+	resticOpts := restic.ForgetOptions{Prune: false, DryRun: opts.DryRun}
 
 	err := forgetFn(ctx, scope.tags, ToResticPolicy(policy), resticOpts)
 	if err != nil {

@@ -28,3 +28,13 @@ func (c *Client) Forget(
 
 	return nil
 }
+
+// Prune removes data that no snapshot references anymore from the repository.
+func (c *Client) Prune(ctx context.Context) error {
+	_, err := c.run(ctx, BuildPruneArgs())
+	if err != nil {
+		return fmt.Errorf("restic prune: %w", err)
+	}
+
+	return nil
+}

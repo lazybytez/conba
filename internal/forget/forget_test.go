@@ -85,7 +85,7 @@ func defaultOpts() forget.Options {
 		Hostname: "host1",
 		AllHosts: false,
 		DryRun:   false,
-		Prune:    false,
+		Prune:    nil,
 		Streams:  false,
 	}
 }
@@ -351,7 +351,7 @@ func TestRun_DefaultIncludesHostTag(t *testing.T) {
 	}
 }
 
-func TestRun_PassesPruneAndDryRun(t *testing.T) {
+func TestRun_PassesDryRun(t *testing.T) {
 	t.Parallel()
 
 	targets := []discovery.Target{
@@ -361,7 +361,6 @@ func TestRun_PassesPruneAndDryRun(t *testing.T) {
 	forgetFn, calls := stubForgetFn(nil)
 
 	opts := defaultOpts()
-	opts.Prune = true
 	opts.DryRun = true
 
 	var buf bytes.Buffer
@@ -383,10 +382,6 @@ func TestRun_PassesPruneAndDryRun(t *testing.T) {
 	}
 
 	gotOpts := (*calls)[0].opts
-	if !gotOpts.Prune {
-		t.Errorf("want Prune=true, got Prune=%v", gotOpts.Prune)
-	}
-
 	if !gotOpts.DryRun {
 		t.Errorf("want DryRun=true, got DryRun=%v", gotOpts.DryRun)
 	}

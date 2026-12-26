@@ -53,7 +53,7 @@ func TestExitCode_TargetFailures(t *testing.T) {
 		},
 		{
 			name: "forget partial failure",
-			err:  &forget.RunError{Succeeded: 2, Skipped: 1, Failed: 1},
+			err:  &forget.RunError{Succeeded: 2, Skipped: 1, Failed: 1, Prune: nil},
 			want: 2,
 		},
 		{

@@ -74,7 +74,7 @@ func discoverFiltered(
 // buildForgetOptions assembles the forget.Options literal shared by the
 // run and forget commands.
 func buildForgetOptions(
-	cfg *config.Config, hostname string, allHosts, dryRun, prune bool,
+	cfg *config.Config, hostname string, allHosts, dryRun bool, prune func(context.Context) error,
 ) forget.Options {
 	return forget.Options{
 		Hostname: hostname,

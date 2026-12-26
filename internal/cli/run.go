@@ -181,7 +181,13 @@ func runBackupPhase(
 func runForgetPhase(req *runRequest, targets []discovery.Target) error {
 	emitPhaseHeader(req.reporter, "forget")
 
-	opts := buildForgetOptions(req.cfg, req.hostname, req.flags.allHosts, req.flags.dryRun, true)
+	opts := buildForgetOptions(
+		req.cfg,
+		req.hostname,
+		req.flags.allHosts,
+		req.flags.dryRun,
+		req.client.Prune,
+	)
 
 	err := forget.Run(
 		req.cmd.Context(), targets, req.client.Forget, req.cfg.Retention, opts, req.reporter,

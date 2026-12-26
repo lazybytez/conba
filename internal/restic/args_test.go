@@ -116,7 +116,7 @@ func TestBuildForgetArgs_PolicyFields(t *testing.T) {
 				KeepYearly:  3,
 			},
 			want: []string{
-				"forget", "--json",
+				"forget", "--json", "--group-by", "host,paths",
 				"--tag", "web",
 				"--keep-daily", "7",
 				"--keep-weekly", "4",
@@ -134,7 +134,7 @@ func TestBuildForgetArgs_PolicyFields(t *testing.T) {
 				KeepYearly:  0,
 			},
 			want: []string{
-				"forget", "--json",
+				"forget", "--json", "--group-by", "host,paths",
 				"--tag", "db",
 				"--keep-daily", "7",
 				"--keep-monthly", "6",
@@ -358,7 +358,7 @@ func TestBuildForgetArgs_EdgeCases(t *testing.T) {
 				KeepYearly:  0,
 			},
 			want: []string{
-				"forget", "--json",
+				"forget", "--json", "--group-by", "host,paths",
 				"--tag", "app",
 			},
 		},
@@ -372,7 +372,7 @@ func TestBuildForgetArgs_EdgeCases(t *testing.T) {
 				KeepYearly:  0,
 			},
 			want: []string{
-				"forget", "--json",
+				"forget", "--json", "--group-by", "host,paths",
 				"--tag", "web,production",
 				"--keep-daily", "3",
 			},
