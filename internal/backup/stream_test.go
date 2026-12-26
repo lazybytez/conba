@@ -8,6 +8,7 @@ import (
 	"io"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/lazybytez/conba/internal/backup"
 	"github.com/lazybytez/conba/internal/filter"
@@ -305,5 +306,40 @@ func TestRunStream_PropagatesSinkError(t *testing.T) {
 
 	if !errors.Is(err, errStream) {
 		t.Errorf("want error wrapping errStream, got %v", err)
+	}
+}
+
+var errSinkEarly = errors.New("repository is locked")
+
+// TestRunStream_SinkFailsWithoutReading models restic exiting before it reads
+// its stdin while the command writes more than a pipe can buffer.
+func TestRunStream_SinkFailsWithoutReading(t *testing.T) {
+	t.Parallel()
+
+	execer := &fakeExecer{
+		container: "",
+		cmd:       nil,
+		payload:   bytes.Repeat([]byte("x"), 256*1024),
+		err:       nil,
+	}
+	sink := func(context.Context, string, []string, io.Reader) error { return errSinkEarly }
+
+	done := make(chan error, 1)
+
+	go func() {
+		done <- backup.RunStream(
+			context.Background(),
+			filter.Spec{Command: "dump", Mode: filter.ModeReplace, Filename: "", RestoreCommand: ""},
+			"db", "host", execer, sink,
+		)
+	}()
+
+	select {
+	case err := <-done:
+		if !errors.Is(err, errSinkEarly) {
+			t.Errorf("RunStream() error = %v, want the sink error as the cause", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("RunStream() did not return after the sink failed")
 	}
 }
