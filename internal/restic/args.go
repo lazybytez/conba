@@ -12,6 +12,12 @@ func BuildInitArgs() []string {
 	return []string{"init"}
 }
 
+// BuildCatConfigArgs returns the argument slice for reading the repository
+// config, the cheapest way to open a repository.
+func BuildCatConfigArgs() []string {
+	return []string{"cat", "--no-lock", "config"}
+}
+
 // BuildBackupArgs returns the argument slice for backing up the given path
 // with optional tags.
 func BuildBackupArgs(path string, tags []string) []string {

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -63,7 +64,7 @@ func runRun(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 
-	err = runInitPhase(req)
+	repoExists, err := runInitPhase(req)
 	if err != nil {
 		return err
 	}
@@ -82,21 +83,79 @@ func runRun(cmd *cobra.Command, _ []string) error {
 			Level:   report.LevelInfo,
 			Name:    "run.summary",
 			Message: "No volumes discovered; nothing to back up or forget.",
+			Fields: []report.Field{
+				report.F("backup", phaseSkipped),
+				report.F("forget", phaseSkipped),
+				report.F("dry_run", req.flags.dryRun),
+			},
 		})
 
 		return nil
 	}
 
-	err = runBackupPhase(req, runtimeClient, targets)
-	if err != nil {
-		return err
+	return runCycle(req, runtimeClient, targets, repoExists)
+}
+
+// runCycle runs the backup and the forget phase. A partly failed backup does not
+// stop forget, which would otherwise never run while one target is broken.
+func runCycle(
+	req *runRequest, runtimeClient *docker.Client, targets []discovery.Target, repoExists bool,
+) error {
+	backupErr := runBackupPhase(req, runtimeClient, targets)
+	backupState := phaseState(backupErr)
+
+	if req.flags.noForget || !repoExists || backupState == phaseFailed {
+		emitRunSummary(req, backupState, phaseSkipped)
+
+		return backupErr
 	}
 
-	if req.flags.noForget {
-		return nil
+	forgetErr := runForgetPhase(req, targets)
+	emitRunSummary(req, backupState, phaseState(forgetErr))
+
+	if backupErr != nil && forgetErr != nil {
+		return fmt.Errorf("%w, %w", backupErr, forgetErr)
 	}
 
-	return runForgetPhase(req, targets)
+	return errors.Join(backupErr, forgetErr)
+}
+
+// Phase outcomes reported by the run.summary event.
+const (
+	phaseOK      = "ok"
+	phasePartial = "partial"
+	phaseFailed  = "failed"
+	phaseSkipped = "skipped"
+)
+
+func phaseState(err error) string {
+	switch {
+	case err == nil:
+		return phaseOK
+	case exitCode(err) == exitPartialFail:
+		return phasePartial
+	default:
+		return phaseFailed
+	}
+}
+
+func emitRunSummary(req *runRequest, backupState, forgetState string) {
+	level, style := report.LevelInfo, report.StyleSuccess
+	if backupState != phaseOK || forgetState == phasePartial || forgetState == phaseFailed {
+		level, style = report.LevelError, report.StyleError
+	}
+
+	req.reporter.Emit(report.Event{
+		Level:   level,
+		Style:   style,
+		Name:    "run.summary",
+		Message: fmt.Sprintf("Run complete: backup %s, forget %s.", backupState, forgetState),
+		Fields: []report.Field{
+			report.F("backup", backupState),
+			report.F("forget", forgetState),
+			report.F("dry_run", req.flags.dryRun),
+		},
+	})
 }
 
 func buildRunRequest(cmd *cobra.Command) (*runRequest, error) {
@@ -139,12 +198,18 @@ func readRunFlags(flags *pflag.FlagSet) runFlags {
 	}
 }
 
-func runInitPhase(req *runRequest) error {
+// runInitPhase initializes the repository. In a dry run it only looks whether the
+// repository exists. It returns whether there is one afterwards.
+func runInitPhase(req *runRequest) (bool, error) {
 	emitPhaseHeader(req.reporter, "init")
+
+	if req.flags.dryRun {
+		return runInitDryRun(req)
+	}
 
 	err := req.client.Init(req.cmd.Context())
 	if err != nil {
-		return fmt.Errorf("run init: %w", err)
+		return false, fmt.Errorf("run init: %w", err)
 	}
 
 	req.reporter.Emit(report.Event{
@@ -154,7 +219,28 @@ func runInitPhase(req *runRequest) error {
 		Message: "Repository initialized.",
 	})
 
-	return nil
+	return true, nil
+}
+
+func runInitDryRun(req *runRequest) (bool, error) {
+	exists, err := req.client.Exists(req.cmd.Context())
+	if err != nil {
+		return false, fmt.Errorf("run init: %w", err)
+	}
+
+	message := "Would initialize the repository."
+	if exists {
+		message = "Repository exists."
+	}
+
+	req.reporter.Emit(report.Event{
+		Level:   report.LevelInfo,
+		Name:    "init.plan",
+		Message: message,
+		Fields:  []report.Field{report.F("repository_exists", exists)},
+	})
+
+	return exists, nil
 }
 
 func runBackupPhase(

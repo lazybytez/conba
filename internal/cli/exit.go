@@ -86,21 +86,14 @@ func exitCode(err error) int {
 	switch {
 	case errors.Is(err, context.Canceled):
 		return exitFatal
-	case errors.As(err, &backupErr):
-		return targetsExitCode(backupErr.Succeeded)
-	case errors.As(err, &forgetErr):
-		return targetsExitCode(forgetErr.Succeeded)
+	case errors.As(err, &backupErr) && backupErr.Succeeded == 0,
+		errors.As(err, &forgetErr) && forgetErr.Succeeded == 0:
+		return exitFatal
+	case backupErr != nil || forgetErr != nil:
+		return exitPartialFail
 	case precondition.Matches(err):
 		return exitUsage
 	default:
 		return exitFatal
 	}
-}
-
-func targetsExitCode(succeeded int) int {
-	if succeeded > 0 {
-		return exitPartialFail
-	}
-
-	return exitFatal
 }
