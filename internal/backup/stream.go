@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"github.com/lazybytez/conba/internal/filter"
+	"github.com/lazybytez/conba/internal/restic"
 	"github.com/lazybytez/conba/internal/runtime"
 )
 
@@ -15,7 +16,9 @@ import (
 // and captures it into a snapshot. The sink finalizes a snapshot only when it
 // reads a clean EOF; if its context is cancelled before EOF it must abort with
 // no snapshot (in production restic is terminated via the cancelled context).
-type StreamFunc func(ctx context.Context, filename string, tags []string, stdin io.Reader) error
+type StreamFunc func(
+	ctx context.Context, filename string, tags []string, stdin io.Reader,
+) (restic.BackupSummary, error)
 
 // RunStream executes a single stream backup for a labeled container. It runs
 // the user's pre-backup command inside labeledContainer via the injected
@@ -53,14 +56,18 @@ func RunStream(
 	hostname string,
 	execer runtime.CommandExecer,
 	streamFn StreamFunc,
-) error {
+) (restic.BackupSummary, error) {
 	filename := resolveStreamFilename(spec, labeledContainer)
 	cmd := []string{"sh", "-c", spec.Command}
 	tags := BuildStreamTags(labeledContainer, hostname)
 
 	pipeRead, pipeWrite, err := os.Pipe()
 	if err != nil {
-		return fmt.Errorf("create stream pipe for %s: %w", labeledContainer, err)
+		return restic.BackupSummary{}, fmt.Errorf(
+			"create stream pipe for %s: %w",
+			labeledContainer,
+			err,
+		)
 	}
 
 	streamCtx, cancel := context.WithCancel(ctx)
@@ -83,7 +90,7 @@ func RunStream(
 		execErrCh <- execErr
 	}()
 
-	sinkErr := streamFn(streamCtx, filename, tags, pipeRead)
+	summary, sinkErr := streamFn(streamCtx, filename, tags, pipeRead)
 	sinkFailedFirst := sinkErr != nil && streamCtx.Err() == nil
 
 	// Without a reader a command that still writes would block forever.
@@ -104,7 +111,7 @@ func RunStream(
 		execErr = nil
 	}
 
-	return streamResult(labeledContainer, execErr, sinkErr)
+	return summary, streamResult(labeledContainer, execErr, sinkErr)
 }
 
 // resolveStreamFilename returns the snapshot filename for a stream backup,

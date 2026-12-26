@@ -28,11 +28,11 @@ func lockedRepo(t *testing.T) (string, func()) {
 	repo := filepath.Join(t.TempDir(), "repo")
 	client := lockTestClient(t, repo, 0)
 
-	err := errors.Join(
-		client.Init(context.Background()),
-		client.BackupFromStdin(
-			context.Background(), "a.sql", nil, bytes.NewBufferString("payload")),
-	)
+	initErr := client.Init(context.Background())
+	_, err := client.BackupFromStdin(
+		context.Background(), "a.sql", nil, bytes.NewBufferString("payload"))
+
+	err = errors.Join(initErr, err)
 	if err != nil {
 		t.Fatalf("prepare repository: %v", err)
 	}

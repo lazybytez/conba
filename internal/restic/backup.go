@@ -7,24 +7,26 @@ import (
 	"io"
 	"io/fs"
 	"os"
+
+	"go.uber.org/zap"
 )
 
 // Backup runs a restic backup of the given path with optional tags.
 // It pre-flights the source path so missing or unreadable sources are
 // reported as ErrSourceUnreadable instead of surfacing as opaque
 // restic subprocess failures.
-func (c *Client) Backup(ctx context.Context, path string, tags []string) error {
+func (c *Client) Backup(ctx context.Context, path string, tags []string) (BackupSummary, error) {
 	err := checkBackupSource(path)
 	if err != nil {
-		return err
+		return BackupSummary{}, err
 	}
 
-	_, err = c.run(ctx, BuildBackupArgs(path, tags))
+	output, err := c.run(ctx, BuildBackupArgs(path, tags))
 	if err != nil {
-		return fmt.Errorf("restic backup: %w", err)
+		return BackupSummary{}, fmt.Errorf("restic backup: %w", err)
 	}
 
-	return nil
+	return c.backupSummary(output), nil
 }
 
 // BackupFromStdin runs a restic backup that captures data piped from the
@@ -35,13 +37,24 @@ func (c *Client) Backup(ctx context.Context, path string, tags []string) error {
 // as ErrResticFailed.
 func (c *Client) BackupFromStdin(
 	ctx context.Context, filename string, tags []string, stdin io.Reader,
-) error {
-	_, err := c.runWithStdin(ctx, BuildBackupFromStdinArgs(filename, tags), stdin)
+) (BackupSummary, error) {
+	output, err := c.runWithStdin(ctx, BuildBackupFromStdinArgs(filename, tags), stdin)
 	if err != nil {
-		return fmt.Errorf("restic backup-from-stdin: %w", err)
+		return BackupSummary{}, fmt.Errorf("restic backup-from-stdin: %w", err)
 	}
 
-	return nil
+	return c.backupSummary(output), nil
+}
+
+// backupSummary returns the summary in output. The snapshot exists at this
+// point, so an unknown format only costs the numbers.
+func (c *Client) backupSummary(output []byte) BackupSummary {
+	summary, err := ParseBackupSummary(output)
+	if err != nil {
+		c.logger.Warn("backup summary is unreadable", zap.Error(err))
+	}
+
+	return summary
 }
 
 // checkBackupSource pre-flights the backup source path. It classifies

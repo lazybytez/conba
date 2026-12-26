@@ -63,7 +63,7 @@ func createBackups(t *testing.T, client *restic.Client, dataDir string, tags []s
 	for idx := range count {
 		createTestFile(t, dataDir, fmt.Sprintf("file%d.txt", idx), fmt.Sprintf("v%d", idx))
 
-		err := client.Backup(ctx, dataDir, tags)
+		_, err := client.Backup(ctx, dataDir, tags)
 		if err != nil {
 			t.Fatalf("backup %d: %v", idx+1, err)
 		}

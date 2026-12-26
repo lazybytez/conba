@@ -31,20 +31,28 @@ func TestBuildBackupArgs(t *testing.T) {
 			name: "no tags",
 			path: "/data/volumes/app",
 			tags: nil,
-			want: []string{"backup", "--json", "--", "/data/volumes/app"},
+			want: []string{"backup", "--quiet", "--json", "--", "/data/volumes/app"},
 		},
 		{
 			name: "one tag",
 			path: "/data/volumes/app",
 			tags: []string{"mycontainer"},
-			want: []string{"backup", "--json", "--tag", "mycontainer", "--", "/data/volumes/app"},
+			want: []string{
+				"backup",
+				"--quiet",
+				"--json",
+				"--tag",
+				"mycontainer",
+				"--",
+				"/data/volumes/app",
+			},
 		},
 		{
 			name: "multiple tags",
 			path: "/data/volumes/app",
 			tags: []string{"web", "production"},
 			want: []string{
-				"backup", "--json",
+				"backup", "--quiet", "--json",
 				"--tag", "web,production",
 				"--", "/data/volumes/app",
 			},
@@ -297,7 +305,7 @@ func TestBuildBackupFromStdinArgs(t *testing.T) {
 	t.Parallel()
 
 	prefix := func(filename string) []string {
-		return []string{"backup", "--stdin", "--stdin-filename=" + filename}
+		return []string{"backup", "--quiet", "--json", "--stdin", "--stdin-filename=" + filename}
 	}
 
 	tests := []struct {

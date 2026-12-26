@@ -25,7 +25,7 @@ func TestRestore_Success(t *testing.T) {
 	dataDir := t.TempDir()
 	createTestFile(t, dataDir, "hello.txt", "hello world")
 
-	err = client.Backup(ctx, dataDir, []string{"restore-test"})
+	_, err = client.Backup(ctx, dataDir, []string{"restore-test"})
 	if err != nil {
 		t.Fatalf("backup: %v", err)
 	}

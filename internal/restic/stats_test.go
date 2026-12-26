@@ -23,7 +23,7 @@ func TestStats_AfterBackup(t *testing.T) {
 	dataDir := t.TempDir()
 	createTestFile(t, dataDir, "testfile.txt", "hello world")
 
-	err = client.Backup(ctx, dataDir, []string{"stats-test"})
+	_, err = client.Backup(ctx, dataDir, []string{"stats-test"})
 	if err != nil {
 		t.Fatalf("backup failed: %v", err)
 	}

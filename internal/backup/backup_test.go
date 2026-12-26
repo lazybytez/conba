@@ -40,24 +40,30 @@ func (noopExecer) Exec(
 
 var errBackup = errors.New("backup failed")
 
+func testSummary() restic.BackupSummary {
+	return restic.BackupSummary{
+		SnapshotID: "abc", Files: 3, BytesProcessed: 2048, BytesAdded: 1024, Seconds: 1.5,
+	}
+}
+
 func stubBackupFn(errs ...error) (backup.Func, *[]string) {
 	var paths []string
 
 	callIndex := 0
 
-	return func(_ context.Context, path string, _ []string) error {
+	return func(_ context.Context, path string, _ []string) (restic.BackupSummary, error) {
 		paths = append(paths, path)
 
 		if callIndex < len(errs) {
 			err := errs[callIndex]
 			callIndex++
 
-			return err
+			return restic.BackupSummary{}, err
 		}
 
 		callIndex++
 
-		return nil
+		return testSummary(), nil
 	}, &paths
 }
 
@@ -113,14 +119,14 @@ func optsFor(
 func recordingStreamFn(err error) (backup.StreamFunc, *[]string) {
 	var calls []string
 
-	return func(_ context.Context, filename string, _ []string, stdin io.Reader) error {
+	return func(_ context.Context, filename string, _ []string, stdin io.Reader) (restic.BackupSummary, error) {
 		calls = append(calls, filename)
 
 		if stdin != nil {
 			_, _ = io.Copy(io.Discard, stdin)
 		}
 
-		return err
+		return testSummary(), err
 	}, &calls
 }
 
@@ -291,10 +297,10 @@ func TestRun_PassesVolumeTags(t *testing.T) {
 
 	var capturedTags []string
 
-	backupFn := func(_ context.Context, _ string, tags []string) error {
+	backupFn := func(_ context.Context, _ string, tags []string) (restic.BackupSummary, error) {
 		capturedTags = tags
 
-		return nil
+		return testSummary(), nil
 	}
 
 	var buf bytes.Buffer
@@ -813,12 +819,12 @@ func TestRun_StopsWhenInterrupted(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	calls := 0
-	backupFn := func(context.Context, string, []string) error {
+	backupFn := func(context.Context, string, []string) (restic.BackupSummary, error) {
 		calls++
 
 		cancel()
 
-		return errBackup
+		return restic.BackupSummary{}, errBackup
 	}
 	targets := []discovery.Target{
 		makeTarget("app", "/a", "a"), makeTarget("app", "/b", "b"), makeTarget("db", "/c", "c"),
@@ -832,5 +838,49 @@ func TestRun_StopsWhenInterrupted(t *testing.T) {
 
 	if calls != 1 {
 		t.Errorf("backed up %d targets after the interrupt, want none", calls-1)
+	}
+}
+
+func TestRun_ReportsBackupSummary(t *testing.T) {
+	t.Parallel()
+
+	backupFn, _ := stubBackupFn()
+	streamFn, _ := recordingStreamFn(nil)
+	targets := []discovery.Target{
+		makeTarget("app", "/a", "data"),
+		makeLabeledTarget("/b", "db", map[string]string{"conba.pre-backup.command": "dump"}),
+	}
+
+	var text, events bytes.Buffer
+
+	for _, reporter := range []report.Reporter{
+		textReporter(&text),
+		report.New(report.ModeJSON, report.NewStream(&events, true), report.NewStream(&events, true)),
+	} {
+		err := backup.Run(
+			context.Background(), targets, optsFor(backupFn, streamFn, true, "host"), reporter)
+		if err != nil {
+			t.Fatalf("Run() error = %v", err)
+		}
+	}
+
+	summary := "1.00 KiB added, 3 files with 2.00 KiB in 1.5s"
+	for _, want := range []string{
+		"Backed up app/data: " + summary, "Backed up mysql stream: " + summary,
+	} {
+		if !strings.Contains(text.String(), want) {
+			t.Errorf("output misses %q:\n%s", want, text.String())
+		}
+	}
+
+	fields := `"snapshot":"abc"`
+	if got := strings.Count(events.String(), fields); got != 2 {
+		t.Errorf("%d events with %s, want 2:\n%s", got, fields, events.String())
+	}
+
+	for _, want := range []string{`"bytes_added":1024`, `"bytes_added":2048`} {
+		if !strings.Contains(events.String(), want) {
+			t.Errorf("events miss %s:\n%s", want, events.String())
+		}
 	}
 }
