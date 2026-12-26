@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/lazybytez/conba/internal/report"
 	"github.com/lazybytez/conba/internal/support/precondition"
@@ -32,6 +33,9 @@ const DefaultDockerHost = "unix:///var/run/docker.sock"
 // DefaultResticBinary is the default restic binary name.
 const DefaultResticBinary = "restic"
 
+// DefaultLockTimeout is how long restic waits for the lock of another host.
+const DefaultLockTimeout = 10 * time.Minute
+
 // Directories searched for conba.yaml when no path is given. The working
 // directory is not one of them, so it has no influence on a privileged run.
 const (
@@ -54,6 +58,9 @@ var ErrInvalidRuntimeType = precondition.New("invalid runtime type")
 
 // ErrInvalidRetention indicates a retention value below zero.
 var ErrInvalidRetention = precondition.New("invalid retention")
+
+// ErrInvalidLockTimeout indicates a lock timeout below zero.
+var ErrInvalidLockTimeout = precondition.New("invalid restic.lock_timeout")
 
 // ErrMissingRepository indicates restic.repository is not configured.
 var ErrMissingRepository = precondition.New(
@@ -116,6 +123,7 @@ type ResticConfig struct {
 	Repository   string            `mapstructure:"repository"`
 	Password     string            `mapstructure:"password"`
 	PasswordFile string            `mapstructure:"password_file"`
+	LockTimeout  time.Duration     `mapstructure:"lock_timeout"`
 	Environment  map[string]string `mapstructure:"environment"`
 }
 
@@ -255,6 +263,7 @@ func setDefaults(viperInstance *viper.Viper) {
 	viperInstance.SetDefault("restic.repository", "")
 	viperInstance.SetDefault("restic.password", "")
 	viperInstance.SetDefault("restic.password_file", "")
+	viperInstance.SetDefault("restic.lock_timeout", DefaultLockTimeout)
 	viperInstance.SetDefault("retention.keep_daily", 0)
 	viperInstance.SetDefault("retention.keep_weekly", 0)
 	viperInstance.SetDefault("retention.keep_monthly", 0)
@@ -291,6 +300,14 @@ func (c *Config) validate() error {
 	err = c.Retention.validate()
 	if err != nil {
 		return err
+	}
+
+	if c.Restic.LockTimeout < 0 {
+		return fmt.Errorf(
+			"%w: %s must not be negative",
+			ErrInvalidLockTimeout,
+			c.Restic.LockTimeout,
+		)
 	}
 
 	err = validateFilterPatterns(c.Discovery.Include)

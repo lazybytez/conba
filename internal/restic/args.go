@@ -3,9 +3,20 @@ package restic
 import (
 	"strconv"
 	"strings"
+	"time"
 )
 
 const jsonFlag = "--json"
+
+// BuildLockArgs returns the global options that make restic wait up to timeout
+// for the lock of another process. They precede the command.
+func BuildLockArgs(timeout time.Duration) []string {
+	if timeout <= 0 {
+		return nil
+	}
+
+	return []string{"--retry-lock=" + timeout.String()}
+}
 
 // BuildInitArgs returns the argument slice for initialising a restic repository.
 func BuildInitArgs() []string {
@@ -96,8 +107,9 @@ func BuildRestoreArgs(snapshotID string, targetPath string, dryRun bool) []strin
 
 // BuildDumpArgs returns the argument slice for dumping a single file from
 // snapshotID to stdout. The filename is the path inside the snapshot to dump.
+// --quiet keeps restic from writing its own messages into the dump.
 func BuildDumpArgs(snapshotID string, filename string) []string {
-	return []string{"dump", snapshotID, filename}
+	return []string{"dump", "--quiet", snapshotID, filename}
 }
 
 // BuildUnlockArgs returns the argument slice for unlocking a restic repository.

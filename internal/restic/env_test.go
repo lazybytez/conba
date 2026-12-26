@@ -14,6 +14,7 @@ func testResticConfig(repo string, opts ...func(*config.ResticConfig)) config.Re
 		Repository:   repo,
 		Password:     "",
 		PasswordFile: "",
+		LockTimeout:  0,
 		Environment:  nil,
 	}
 
