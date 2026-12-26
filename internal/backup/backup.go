@@ -12,6 +12,8 @@ import (
 	"github.com/lazybytez/conba/internal/restic"
 	"github.com/lazybytez/conba/internal/runtime"
 	"github.com/lazybytez/conba/internal/support/format"
+	"github.com/lazybytez/conba/internal/telemetry"
+	"go.opentelemetry.io/otel/attribute"
 )
 
 const (
@@ -115,6 +117,10 @@ func Run(
 			return fmt.Errorf("backup interrupted: %w", ctx.Err())
 		}
 	}
+
+	telemetry.RecordTargets(ctx, telemetry.OutcomeSuccess, totals.succeeded)
+	telemetry.RecordTargets(ctx, telemetry.OutcomeSkipped, totals.skipped)
+	telemetry.RecordTargets(ctx, telemetry.OutcomeFailure, totals.failed)
 
 	reporter.Emit(report.Event{
 		Level: report.LevelInfo,
@@ -220,7 +226,12 @@ func runStreamOnce(
 	reporter report.Reporter,
 	totals *counts,
 ) {
-	summary, err := RunStream(ctx, spec, containerName, opts.Hostname, opts.Execer, opts.StreamFn)
+	container := telemetry.KeyContainer.String(containerName)
+	spanCtx, endSpan := telemetry.StartSpan(ctx, "backup stream", container)
+	summary, err := RunStream(
+		spanCtx, spec, containerName, opts.Hostname, opts.Execer, opts.StreamFn)
+	endSpan(err)
+
 	if err != nil {
 		reporter.Emit(report.Event{
 			Level:   report.LevelError,
@@ -241,6 +252,7 @@ func runStreamOnce(
 
 	emitSuccess(reporter, eventStream, containerName+" stream", summary,
 		report.F("container", containerName))
+	telemetry.RecordBackup(ctx, summary.BytesAdded, summary.BytesProcessed, container)
 
 	totals.bytesAdded += summary.BytesAdded
 	totals.add(outcomeSucceeded)
@@ -316,7 +328,14 @@ func runTarget(
 
 	tags := BuildVolumeTags(target, hostname)
 
-	summary, err := backupFn(ctx, target.Mount.Source, tags)
+	identity := []attribute.KeyValue{
+		telemetry.KeyContainer.String(target.Container.Name),
+		telemetry.KeyVolume.String(target.Mount.Name),
+	}
+	spanCtx, endSpan := telemetry.StartSpan(ctx, "backup volume", identity...)
+	summary, err := backupFn(spanCtx, target.Mount.Source, tags)
+	endSpan(err)
+
 	if err != nil {
 		totals.add(reportTargetError(reporter, target, err))
 
@@ -325,6 +344,7 @@ func runTarget(
 
 	emitSuccess(reporter, eventTarget, target.Container.Name+"/"+target.Mount.Name, summary,
 		report.F("container", target.Container.Name), report.F("volume", target.Mount.Name))
+	telemetry.RecordBackup(ctx, summary.BytesAdded, summary.BytesProcessed, identity...)
 
 	totals.bytesAdded += summary.BytesAdded
 	totals.add(outcomeSucceeded)
