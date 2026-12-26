@@ -78,16 +78,18 @@ func prepare(cmd *cobra.Command, flags rootFlags) error {
 		return fmt.Errorf("parse --output: %w", err)
 	}
 
-	color := !flags.noColor && mode == report.ModeText && report.ColorEnabled(os.Stdout)
+	diagnostics := report.NewStream(cmd.ErrOrStderr(), flags.noColor)
 
-	logger, err := logging.New(cfg.Logging.Level, mode == report.ModeJSON, color)
+	logger, err := logging.New(cfg.Logging.Level, mode == report.ModeJSON, diagnostics.Color)
 	if err != nil {
 		return fmt.Errorf("init logger: %w", err)
 	}
 
+	out := report.NewStream(cmd.OutOrStdout(), flags.noColor)
+
 	ctx := config.WithConfig(cmd.Context(), cfg)
 	ctx = logging.WithLogger(ctx, logger)
-	ctx = report.WithReporter(ctx, report.New(mode, cmd.OutOrStdout(), color))
+	ctx = report.WithReporter(ctx, report.New(mode, out, diagnostics))
 	cmd.SetContext(ctx)
 
 	return nil

@@ -43,7 +43,8 @@ func Main() int {
 // "error:" line otherwise.
 func reportFatal(out io.Writer, mode report.Mode, err error) {
 	if mode == report.ModeJSON {
-		report.New(mode, out, false).Emit(report.Event{
+		stream := report.NewStream(out, true)
+		report.New(mode, stream, stream).Emit(report.Event{
 			Level:   report.LevelError,
 			Name:    "fatal",
 			Message: err.Error(),

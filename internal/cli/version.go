@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"os/exec"
 	"time"
 
@@ -49,9 +48,11 @@ func runVersion(cmd *cobra.Command, _ []string) error {
 		return fmt.Errorf("parse --output: %w", err)
 	}
 
-	color := mode == report.ModeText && !flagBool(cmd.Flags(), "no-color") &&
-		report.ColorEnabled(os.Stdout)
-	reporter := report.New(mode, cmd.OutOrStdout(), color)
+	noColor := flagBool(cmd.Flags(), "no-color")
+	reporter := report.New(mode,
+		report.NewStream(cmd.OutOrStdout(), noColor),
+		report.NewStream(cmd.ErrOrStderr(), noColor),
+	)
 
 	ctx, cancel := context.WithTimeout(cmd.Context(), resticDetectTimeout)
 	defer cancel()
@@ -61,13 +62,10 @@ func runVersion(cmd *cobra.Command, _ []string) error {
 	emitVersion(reporter, settings.binary, build.RecommendedResticVersion, installed, detectErr)
 
 	if configErr != nil {
-		reporter.Emit(report.Event{
-			Level:   report.LevelWarn,
-			Style:   report.StyleWarning,
-			Name:    "config.invalid",
-			Message: fmt.Sprintf("the config was not used: %q.", configErr.Error()),
-			Fields:  []report.Field{report.F("error", configErr.Error())},
-		})
+		reporter.Warn("config.invalid",
+			fmt.Sprintf("the config was not used: %q.", configErr.Error()),
+			report.F("error", configErr.Error()),
+		)
 	}
 
 	return nil
@@ -128,27 +126,24 @@ func emitVersion(
 	})
 
 	if detectErr != nil {
-		reporter.Emit(resticProbeWarning(binary, recommended, detectErr))
+		name, message := resticProbeFailure(binary, detectErr)
+		reporter.Warn(name, message,
+			report.F("binary", binary), report.F("recommended", recommended))
 
 		return
 	}
 
 	match, ok := restic.VersionsCompatible(installed, recommended)
 	if ok && !match {
-		reporter.Emit(report.Event{
-			Level: report.LevelWarn,
-			Style: report.StyleWarning,
-			Name:  "restic.version_mismatch",
-			Message: fmt.Sprintf(
+		reporter.Warn("restic.version_mismatch",
+			fmt.Sprintf(
 				"installed restic %s differs from the recommended %s "+
 					"(major/minor mismatch); behavior may differ.",
 				installed, recommended,
 			),
-			Fields: []report.Field{
-				report.F("installed", installed),
-				report.F("recommended", recommended),
-			},
-		})
+			report.F("installed", installed),
+			report.F("recommended", recommended),
+		)
 	}
 }
 
@@ -171,23 +166,6 @@ func resticStatusLabel(detectErr error) string {
 // denials, non-zero exits, and timeouts all come from a binary that is there.
 func resticBinaryAbsent(detectErr error) bool {
 	return errors.Is(detectErr, exec.ErrNotFound) || errors.Is(detectErr, fs.ErrNotExist)
-}
-
-// resticProbeWarning builds the warning event for a failed probe: a missing
-// binary, one that could not be run, or one whose output did not parse.
-func resticProbeWarning(binary, recommended string, detectErr error) report.Event {
-	name, message := resticProbeFailure(binary, detectErr)
-
-	return report.Event{
-		Level:   report.LevelWarn,
-		Style:   report.StyleWarning,
-		Name:    name,
-		Message: message,
-		Fields: []report.Field{
-			report.F("binary", binary),
-			report.F("recommended", recommended),
-		},
-	}
 }
 
 // resticProbeFailure returns the event name and warning text for a probe

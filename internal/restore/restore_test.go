@@ -20,7 +20,7 @@ import (
 //
 //nolint:ireturn // test helper returns the Reporter abstraction by design.
 func textReporter(buf *bytes.Buffer) report.Reporter {
-	return report.New(report.ModeText, buf, false)
+	return report.New(report.ModeText, report.NewStream(buf, true), report.NewStream(buf, true))
 }
 
 var (
@@ -647,10 +647,19 @@ func TestRunStream_CommandFailureIsTheCause(t *testing.T) {
 	runtime := &failingRuntime{err: errCommandExited}
 
 	err := restore.RunStream(context.Background(), restore.Options{
-		SnapshotID: "abc", Filename: "dump.sql", Container: "db", TargetPath: "",
-		Command: "load", DryRun: false, Force: false,
-		Output:   nil,
-		Reporter: report.New(report.ModeText, io.Discard, false),
+		SnapshotID: "abc",
+		Filename:   "dump.sql",
+		Container:  "db",
+		TargetPath: "",
+		Command:    "load",
+		DryRun:     false,
+		Force:      false,
+		Output:     nil,
+		Reporter: report.New(
+			report.ModeText,
+			report.NewStream(io.Discard, true),
+			report.NewStream(io.Discard, true),
+		),
 	}, dump, runtime)
 	if !errors.Is(err, errCommandExited) {
 		t.Errorf("RunStream() error = %v, want %v", err, errCommandExited)

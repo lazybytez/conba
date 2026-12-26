@@ -335,14 +335,19 @@ conba version             # Print version info and check the installed restic ag
 
 conba prints text. For scripts and log collectors, `--output json` (`-o json`),
 `output.format: json` in the config or `CONBA_OUTPUT_FORMAT=json` prints one JSON
-object per line instead. Each one has at least `time`, `level` and `event`:
+object per line instead:
 
 ```sh
 conba snapshots -o json | jq -r 'select(.event == "snapshot") | .id'
 ```
 
-The log on stderr uses the same format. Text is colored on a terminal, unless
-`--no-color` is given or `NO_COLOR` is set.
+| Stream | Content | JSON keys |
+| --- | --- | --- |
+| stdout | The results of the command, also those of failed volumes | `time`, `level`, `event`, for most events `message`, and the fields of the event |
+| stderr | Warnings about the setup and the final error | The same |
+| stderr | The log, from `logging.level` on | `time`, `level`, `message` |
+
+Text is colored on a terminal, unless `--no-color` is given or `NO_COLOR` is set.
 
 ### Exit codes
 

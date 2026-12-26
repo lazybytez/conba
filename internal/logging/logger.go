@@ -23,6 +23,9 @@ func New(level string, jsonFormat, color bool) (*zap.Logger, error) {
 	if jsonFormat {
 		zapCfg = zap.NewProductionConfig()
 		zapCfg.Sampling = nil
+		zapCfg.EncoderConfig.TimeKey = "time"
+		zapCfg.EncoderConfig.EncodeTime = zapcore.RFC3339TimeEncoder
+		zapCfg.EncoderConfig.MessageKey = "message"
 	} else {
 		zapCfg = zap.NewDevelopmentConfig()
 		zapCfg.DisableStacktrace = true

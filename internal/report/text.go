@@ -16,30 +16,40 @@ const (
 )
 
 type textReporter struct {
-	out   io.Writer
-	color bool
+	out         Stream
+	diagnostics Stream
 }
 
-func newTextReporter(out io.Writer, color bool) *textReporter {
-	return &textReporter{out: out, color: color}
+func newTextReporter(out, diagnostics Stream) *textReporter {
+	return &textReporter{out: out, diagnostics: diagnostics}
 }
 
 func (r *textReporter) Mode() Mode { return ModeText }
 
-func (r *textReporter) Out() io.Writer { return r.out }
+func (r *textReporter) Out() io.Writer { return r.out.Writer }
 
-func (r *textReporter) Emit(event Event) {
+func (r *textReporter) Emit(event Event) { r.out.writeLine(event) }
+
+func (r *textReporter) Warn(name, message string, fields ...Field) {
+	r.diagnostics.writeLine(newWarning(name, message, fields))
+}
+
+func (r *textReporter) Colorize(style Style, text string) string {
+	return r.out.colorize(style, text)
+}
+
+func (s Stream) writeLine(event Event) {
 	message := redact.Credentials(event.Message)
 	if event.Level == LevelWarn {
 		message = "WARNING: " + message
 	}
 
-	// stdout write failures are not actionable mid-command.
-	_, _ = fmt.Fprintln(r.out, r.Colorize(event.Style, message))
+	// Write failures are not actionable mid-command.
+	_, _ = fmt.Fprintln(s.Writer, s.colorize(event.Style, message))
 }
 
-func (r *textReporter) Colorize(style Style, text string) string {
-	if !r.color {
+func (s Stream) colorize(style Style, text string) string {
+	if !s.Color {
 		return text
 	}
 

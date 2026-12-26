@@ -19,11 +19,12 @@ func TestReporter_MasksURLCredentials(t *testing.T) {
 
 			var buf bytes.Buffer
 
-			report.New(mode, &buf, false).Emit(report.Event{
-				Name:    "repo.status",
-				Message: "Repository " + secretURL,
-				Fields:  []report.Field{report.F("repository", secretURL)},
-			})
+			report.New(mode, report.NewStream(&buf, true), report.NewStream(&buf, true)).
+				Emit(report.Event{
+					Name:    "repo.status",
+					Message: "Repository " + secretURL,
+					Fields:  []report.Field{report.F("repository", secretURL)},
+				})
 
 			got := buf.String()
 			if strings.Contains(got, "topsecret") {

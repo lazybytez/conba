@@ -15,7 +15,11 @@ func TestTextReporter_NoColorIdentical(t *testing.T) {
 
 	var buf bytes.Buffer
 
-	reporter := report.New(report.ModeText, &buf, false)
+	reporter := report.New(
+		report.ModeText,
+		report.NewStream(&buf, true),
+		report.NewStream(&buf, true),
+	)
 	reporter.Emit(report.Event{Style: report.StyleSuccess, Message: "Backed up app/data"})
 
 	if got := buf.String(); got != "Backed up app/data\n" {
@@ -28,7 +32,11 @@ func TestTextReporter_ColorWrapsAndStrips(t *testing.T) {
 
 	var buf bytes.Buffer
 
-	reporter := report.New(report.ModeText, &buf, true)
+	reporter := report.New(
+		report.ModeText,
+		report.Stream{Writer: &buf, Color: true},
+		report.NewStream(&buf, true),
+	)
 	reporter.Emit(report.Event{Style: report.StyleError, Message: "Failed app/data"})
 
 	got := buf.String()
@@ -44,7 +52,11 @@ func TestTextReporter_ColorWrapsAndStrips(t *testing.T) {
 func TestTextReporter_ColorizeStyleNoneUnchanged(t *testing.T) {
 	t.Parallel()
 
-	reporter := report.New(report.ModeText, &bytes.Buffer{}, true)
+	reporter := report.New(
+		report.ModeText,
+		report.Stream{Writer: &bytes.Buffer{}, Color: true},
+		report.NewStream(&bytes.Buffer{}, true),
+	)
 
 	if got := reporter.Colorize(report.StyleNone, "plain"); got != "plain" {
 		t.Errorf("StyleNone colorize = %q, want unchanged", got)
@@ -58,7 +70,8 @@ func TestTextReporter_ColorizeStyleNoneUnchanged(t *testing.T) {
 func TestTextReporter_Mode(t *testing.T) {
 	t.Parallel()
 
-	if mode := report.New(report.ModeText, &bytes.Buffer{}, false).Mode(); mode != report.ModeText {
+	stream := report.NewStream(&bytes.Buffer{}, true)
+	if mode := report.New(report.ModeText, stream, stream).Mode(); mode != report.ModeText {
 		t.Errorf("Mode = %q, want text", mode)
 	}
 }
@@ -76,9 +89,10 @@ func TestTextReporter_PrefixesWarnings(t *testing.T) {
 
 	var buf bytes.Buffer
 
-	report.New(report.ModeText, &buf, false).Emit(report.Event{
-		Level: report.LevelWarn, Name: "x", Message: "skipped app/data",
-	})
+	report.New(report.ModeText, report.NewStream(&buf, true), report.NewStream(&buf, true)).
+		Emit(report.Event{
+			Level: report.LevelWarn, Name: "x", Message: "skipped app/data",
+		})
 
 	if got := buf.String(); got != "WARNING: skipped app/data\n" {
 		t.Errorf("Emit() wrote %q", got)

@@ -15,7 +15,11 @@ func TestJSONReporter_Emit(t *testing.T) {
 
 	var buf bytes.Buffer
 
-	reporter := report.New(report.ModeJSON, &buf, false)
+	reporter := report.New(
+		report.ModeJSON,
+		report.NewStream(&buf, true),
+		report.NewStream(&buf, true),
+	)
 	reporter.Emit(report.Event{
 		Level: report.LevelWarn,
 		Name:  "backup.target",
@@ -55,7 +59,8 @@ func TestJSONReporter_DefaultLevel(t *testing.T) {
 
 	var buf bytes.Buffer
 
-	report.New(report.ModeJSON, &buf, false).Emit(report.Event{Name: "init.done"})
+	report.New(report.ModeJSON, report.NewStream(&buf, true), report.NewStream(&buf, true)).
+		Emit(report.Event{Name: "init.done"})
 
 	if level := decodeOne(t, buf.String())["level"]; level != "info" {
 		t.Errorf("default level = %v, want info", level)
@@ -67,7 +72,11 @@ func TestJSONReporter_NoANSI(t *testing.T) {
 
 	var buf bytes.Buffer
 
-	reporter := report.New(report.ModeJSON, &buf, false)
+	reporter := report.New(
+		report.ModeJSON,
+		report.NewStream(&buf, true),
+		report.NewStream(&buf, true),
+	)
 	reporter.Emit(report.Event{Style: report.StyleError, Name: "x", Message: "boom"})
 
 	if strings.Contains(buf.String(), "\x1b[") {
@@ -82,7 +91,8 @@ func TestJSONReporter_NoANSI(t *testing.T) {
 func TestJSONReporter_Mode(t *testing.T) {
 	t.Parallel()
 
-	if mode := report.New(report.ModeJSON, &bytes.Buffer{}, false).Mode(); mode != report.ModeJSON {
+	stream := report.NewStream(&bytes.Buffer{}, true)
+	if mode := report.New(report.ModeJSON, stream, stream).Mode(); mode != report.ModeJSON {
 		t.Errorf("Mode = %q, want json", mode)
 	}
 }

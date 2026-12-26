@@ -179,7 +179,7 @@ func TestEmitVersion_TextMessageNamesProbedBinary(t *testing.T) {
 	var buf bytes.Buffer
 
 	cli.EmitVersion(
-		report.New(report.ModeText, &buf, false),
+		report.New(report.ModeText, report.NewStream(&buf, true), report.NewStream(&buf, true)),
 		probeBinary, "0.18.1", "0.18.1", nil,
 	)
 
@@ -197,7 +197,7 @@ func TestEmitVersion_EscapesUntrustedBinary(t *testing.T) {
 	var buf bytes.Buffer
 
 	cli.EmitVersion(
-		report.New(report.ModeText, &buf, false),
+		report.New(report.ModeText, report.NewStream(&buf, true), report.NewStream(&buf, true)),
 		"/opt/\x1b[31mrestic\nrestic: fake", "0.18.1", "0.18.1", nil,
 	)
 
@@ -217,7 +217,7 @@ func TestEmitVersion_NotFoundWarningNamesProbedBinary(t *testing.T) {
 	var buf bytes.Buffer
 
 	cli.EmitVersion(
-		report.New(report.ModeText, &buf, false),
+		report.New(report.ModeText, report.NewStream(&buf, true), report.NewStream(&buf, true)),
 		probeBinary, "0.18.1", "", errResticMissing,
 	)
 
@@ -278,7 +278,7 @@ func TestEmitVersion_UnreadableTextMessageSaysResticRan(t *testing.T) {
 	var buf bytes.Buffer
 
 	cli.EmitVersion(
-		report.New(report.ModeText, &buf, false),
+		report.New(report.ModeText, report.NewStream(&buf, true), report.NewStream(&buf, true)),
 		probeBinary, "0.18.1", "", errResticUnreadable,
 	)
 
@@ -359,7 +359,7 @@ func TestEmitVersion_ProbeFailedTextMessageSaysResticExists(t *testing.T) {
 	var buf bytes.Buffer
 
 	cli.EmitVersion(
-		report.New(report.ModeText, &buf, false),
+		report.New(report.ModeText, report.NewStream(&buf, true), report.NewStream(&buf, true)),
 		probeBinary, "0.18.1", "", errResticUnrunnable,
 	)
 
@@ -389,7 +389,7 @@ func TestEmitVersion_ProbeFailedWarningIsOneLine(t *testing.T) {
 	var buf bytes.Buffer
 
 	cli.EmitVersion(
-		report.New(report.ModeText, &buf, false),
+		report.New(report.ModeText, report.NewStream(&buf, true), report.NewStream(&buf, true)),
 		probeBinary, "0.18.1", "",
 		fmt.Errorf("running probe: %w", errNoisyCause),
 	)
@@ -410,7 +410,7 @@ func TestEmitVersion_WarnsOnMismatch(t *testing.T) {
 	var buf bytes.Buffer
 
 	cli.EmitVersion(
-		report.New(report.ModeText, &buf, false),
+		report.New(report.ModeText, report.NewStream(&buf, true), report.NewStream(&buf, true)),
 		config.DefaultResticBinary, "0.18.1", "0.17.3", nil,
 	)
 
@@ -426,7 +426,7 @@ func TestEmitVersion_NoWarnOnPatchDiff(t *testing.T) {
 	var buf bytes.Buffer
 
 	cli.EmitVersion(
-		report.New(report.ModeText, &buf, false),
+		report.New(report.ModeText, report.NewStream(&buf, true), report.NewStream(&buf, true)),
 		config.DefaultResticBinary, "0.18.1", "0.18.5", nil,
 	)
 
@@ -441,7 +441,7 @@ func TestEmitVersion_WarnsWhenResticNotFound(t *testing.T) {
 	var buf bytes.Buffer
 
 	cli.EmitVersion(
-		report.New(report.ModeText, &buf, false),
+		report.New(report.ModeText, report.NewStream(&buf, true), report.NewStream(&buf, true)),
 		config.DefaultResticBinary, "0.18.1", "", errResticMissing,
 	)
 
@@ -491,7 +491,7 @@ func emitVersionEvents(t *testing.T, detectErr error) map[string]map[string]any 
 	var buf bytes.Buffer
 
 	cli.EmitVersion(
-		report.New(report.ModeJSON, &buf, false),
+		report.New(report.ModeJSON, report.NewStream(&buf, true), report.NewStream(&buf, true)),
 		probeBinary, recommendedVersion, "", detectErr,
 	)
 
