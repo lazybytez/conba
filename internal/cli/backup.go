@@ -3,7 +3,6 @@ package cli
 import (
 	"fmt"
 	"io"
-	"os"
 
 	"github.com/lazybytez/conba/internal/backup"
 	"github.com/lazybytez/conba/internal/config"
@@ -68,7 +67,7 @@ func runBackup(cmd *cobra.Command, _ []string) error {
 	}
 
 	if dryRun {
-		return runBackupDryRun(reporter, targets, cfg.PreBackupCommands.Enabled)
+		return runBackupDryRun(reporter, targets, cfg)
 	}
 
 	if cfg.PreBackupCommands.Enabled {
@@ -86,15 +85,16 @@ func runBackup(cmd *cobra.Command, _ []string) error {
 func runBackupDryRun(
 	reporter report.Reporter,
 	targets []discovery.Target,
-	preBackupEnabled bool,
+	cfg *config.Config,
 ) error {
 	if reporter.Mode() == report.ModeJSON {
-		emitDryRun(reporter, targets, preBackupEnabled)
+		emitDryRun(reporter, targets, cfg.PreBackupCommands.Enabled)
 
 		return nil
 	}
 
-	return printDryRun(reporter.Out(), targets, preBackupEnabled)
+	return printDryRun(
+		reporter.Out(), targets, cfg.Hostname, cfg.PreBackupCommands.Enabled)
 }
 
 // reportPreBackupSummary emits the pre-backup banner as structured events
@@ -151,12 +151,7 @@ func executeBackup(
 		return fmt.Errorf("create restic client: %w", err)
 	}
 
-	hostname, err := os.Hostname()
-	if err != nil {
-		return fmt.Errorf("get hostname: %w", err)
-	}
-
-	opts := buildBackupOptions(client, runtimeClient, cfg, hostname)
+	opts := buildBackupOptions(client, runtimeClient, cfg)
 
 	err = backup.Run(cmd.Context(), targets, opts, reporter)
 	if err != nil {

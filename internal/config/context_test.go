@@ -12,8 +12,9 @@ func TestWithConfigAndFromContext(t *testing.T) {
 	t.Parallel()
 
 	cfg := &config.Config{
-		Logging: config.LoggingConfig{Level: config.LogLevelInfo},
-		Output:  config.OutputConfig{Format: string(report.ModeText)},
+		Hostname: "host",
+		Logging:  config.LoggingConfig{Level: config.LogLevelInfo},
+		Output:   config.OutputConfig{Format: string(report.ModeText)},
 		Runtime: config.RuntimeConfig{
 			Type:   config.RuntimeTypeDocker,
 			Docker: config.DockerConfig{Host: ""},

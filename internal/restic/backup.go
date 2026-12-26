@@ -21,7 +21,7 @@ func (c *Client) Backup(ctx context.Context, path string, tags []string) (Backup
 		return BackupSummary{}, err
 	}
 
-	output, err := c.run(ctx, BuildBackupArgs(path, tags))
+	output, err := c.run(ctx, withHost(BuildBackupArgs(path, tags), c.host))
 	if err != nil {
 		return BackupSummary{}, fmt.Errorf("restic backup: %w", err)
 	}
@@ -38,7 +38,11 @@ func (c *Client) Backup(ctx context.Context, path string, tags []string) (Backup
 func (c *Client) BackupFromStdin(
 	ctx context.Context, filename string, tags []string, stdin io.Reader,
 ) (BackupSummary, error) {
-	output, err := c.runWithStdin(ctx, BuildBackupFromStdinArgs(filename, tags), stdin)
+	output, err := c.runWithStdin(
+		ctx,
+		withHost(BuildBackupFromStdinArgs(filename, tags), c.host),
+		stdin,
+	)
 	if err != nil {
 		return BackupSummary{}, fmt.Errorf("restic backup-from-stdin: %w", err)
 	}

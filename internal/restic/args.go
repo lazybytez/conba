@@ -1,6 +1,7 @@
 package restic
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -56,6 +57,15 @@ func BuildBackupFromStdinArgs(filename string, tags []string) []string {
 	args = appendTags(args, tags)
 
 	return args
+}
+
+// withHost adds host to the arguments of a backup, unless it is empty.
+func withHost(args []string, host string) []string {
+	if host == "" {
+		return args
+	}
+
+	return slices.Insert(args, 1, "--host="+host)
 }
 
 // BuildSnapshotArgs returns the argument slice for listing snapshots

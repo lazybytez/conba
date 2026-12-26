@@ -2,7 +2,6 @@ package cli_test
 
 import (
 	"bytes"
-	"os"
 	"strings"
 	"testing"
 
@@ -82,14 +81,12 @@ func TestPrintDryRun_SingleTarget(t *testing.T) {
 
 	var buf bytes.Buffer
 
-	err := cli.PrintDryRun(&buf, targets, true)
+	err := cli.PrintDryRun(&buf, targets, testHost1, true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
 	output := buf.String()
-
-	hostname, _ := os.Hostname()
 
 	assertions := []string{
 		"app (abc123def456)",
@@ -98,7 +95,7 @@ func TestPrintDryRun_SingleTarget(t *testing.T) {
 		"/var/lib/docker/volumes/data/_data",
 		"tags: container=app",
 		"volume=data",
-		"hostname=" + hostname,
+		"hostname=" + testHost1,
 		"kind=volume",
 		"1 volume(s) would be backed up.",
 	}
@@ -138,7 +135,7 @@ func TestPrintDryRun_MultipleTargets(t *testing.T) {
 
 	var buf bytes.Buffer
 
-	err := cli.PrintDryRun(&buf, targets, true)
+	err := cli.PrintDryRun(&buf, targets, testHost1, true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -163,7 +160,7 @@ func TestPrintDryRun_Empty(t *testing.T) {
 
 	var buf bytes.Buffer
 
-	err := cli.PrintDryRun(&buf, nil, true)
+	err := cli.PrintDryRun(&buf, nil, testHost1, true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -342,7 +339,7 @@ func TestPrintDryRunWithPreBackup_ReplaceModeReplacesVolumeLine(t *testing.T) {
 
 	var buf bytes.Buffer
 
-	err := cli.PrintDryRun(&buf, targets, true)
+	err := cli.PrintDryRun(&buf, targets, testHost1, true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -402,7 +399,7 @@ func TestPrintDryRunWithPreBackup_DisabledIgnoresLabels(t *testing.T) {
 
 	var buf bytes.Buffer
 
-	err := cli.PrintDryRun(&buf, targets, false)
+	err := cli.PrintDryRun(&buf, targets, testHost1, false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -448,7 +445,7 @@ func TestPrintDryRunWithPreBackup_AlongsideModeShowsBoth(t *testing.T) {
 
 	var buf bytes.Buffer
 
-	err := cli.PrintDryRun(&buf, targets, true)
+	err := cli.PrintDryRun(&buf, targets, testHost1, true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -494,7 +491,7 @@ func TestPrintDryRunWithPreBackup_UnlabeledContainerUsesLegacyOutput(t *testing.
 
 	var buf bytes.Buffer
 
-	err := cli.PrintDryRun(&buf, targets, true)
+	err := cli.PrintDryRun(&buf, targets, testHost1, true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -556,7 +553,7 @@ func TestPrintDryRunWithPreBackup_RunLineEmittedOncePerContainer(t *testing.T) {
 
 	var buf bytes.Buffer
 
-	err := cli.PrintDryRun(&buf, targets, true)
+	err := cli.PrintDryRun(&buf, targets, testHost1, true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

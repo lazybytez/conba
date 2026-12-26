@@ -93,13 +93,14 @@ func buildBackupOptions(
 	client *restic.Client,
 	runtimeClient *docker.Client,
 	cfg *config.Config,
-	hostname string,
 ) backup.Options {
+	client = client.ForHost(cfg.Hostname)
+
 	return backup.Options{
 		BackupFn:         client.Backup,
 		StreamFn:         client.BackupFromStdin,
 		Execer:           runtimeClient,
 		PreBackupEnabled: cfg.PreBackupCommands.Enabled,
-		Hostname:         hostname,
+		Hostname:         cfg.Hostname,
 	}
 }
