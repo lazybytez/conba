@@ -6,9 +6,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/docker/docker/api/types"
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/pkg/stdcopy"
+	"github.com/moby/moby/api/pkg/stdcopy"
+	"github.com/moby/moby/client"
 
 	"github.com/lazybytez/conba/internal/runtime"
 )
@@ -48,7 +47,7 @@ func (c *Client) Exec(
 		return err
 	}
 
-	inspect, err := c.docker.ContainerExecInspect(ctx, execID)
+	inspect, err := c.docker.ExecInspect(ctx, execID, client.ExecInspectOptions{})
 	if err != nil {
 		return fmt.Errorf("inspect exec in container %q: %w", container, err)
 	}
@@ -64,11 +63,11 @@ func (c *Client) createExec(
 	stdin io.Reader,
 	stdout io.Writer,
 ) (string, error) {
-	resp, err := c.docker.ContainerExecCreate(ctx, containerName, container.ExecOptions{
+	resp, err := c.docker.ExecCreate(ctx, containerName, client.ExecCreateOptions{
 		User:         "",
 		Privileged:   false,
-		Tty:          false,
-		ConsoleSize:  nil,
+		TTY:          false,
+		ConsoleSize:  client.ConsoleSize{Height: 0, Width: 0},
 		AttachStdin:  stdin != nil,
 		AttachStderr: true,
 		AttachStdout: stdout != nil,
@@ -92,10 +91,9 @@ func (c *Client) runExec(
 	stdin io.Reader,
 	stdout io.Writer,
 ) ([]byte, error) {
-	resp, err := c.docker.ContainerExecAttach(ctx, execID, container.ExecAttachOptions{
-		Detach:      false,
-		Tty:         false,
-		ConsoleSize: nil,
+	resp, err := c.docker.ExecAttach(ctx, execID, client.ExecAttachOptions{
+		TTY:         false,
+		ConsoleSize: client.ConsoleSize{Height: 0, Width: 0},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("attach to exec: %w", err)
@@ -106,7 +104,7 @@ func (c *Client) runExec(
 	stop := context.AfterFunc(ctx, resp.Close)
 	defer stop()
 
-	stdinErrCh := pumpStdin(execStdin{attach: &resp}, stdin)
+	stdinErrCh := pumpStdin(execStdin{attach: &resp.HijackedResponse}, stdin)
 
 	stdoutTarget := io.Discard
 	if stdout != nil {
@@ -142,13 +140,13 @@ type stdinWriter interface {
 	CloseWrite() error
 }
 
-// execStdin adapts a Docker exec attachment to stdinWriter. ContainerExecAttach
-// returns a types.HijackedResponse: the daemon "hijacks" the HTTP connection
+// execStdin adapts a Docker exec attachment to stdinWriter. ExecAttach
+// returns a client.HijackedResponse: the daemon "hijacks" the HTTP connection
 // and hands back a raw bidirectional stream. conba writes the command's stdin
 // to that stream's Conn and half-closes the write side with CloseWrite, leaving
 // stdout/stderr open so any remaining output still drains.
 type execStdin struct {
-	attach *types.HijackedResponse
+	attach *client.HijackedResponse
 }
 
 func (s execStdin) Write(p []byte) (int, error) {
