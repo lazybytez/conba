@@ -91,6 +91,7 @@ func prepare(cmd *cobra.Command, flags rootFlags) error {
 	ctx = logging.WithLogger(ctx, logger)
 	ctx = report.WithReporter(ctx, report.New(mode, out, diagnostics))
 	cmd.SetContext(ctx)
+	startTelemetry(cmd)
 
 	return nil
 }
@@ -105,6 +106,8 @@ func execute() (*cobra.Command, error) {
 	context.AfterFunc(ctx, stop)
 
 	cmd, err := NewRootCommand().ExecuteContextC(ctx)
+	finishTelemetry(cmd, err)
+
 	if err == nil {
 		return cmd, nil
 	}

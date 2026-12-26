@@ -157,6 +157,12 @@ If the source isn't reachable, conba pre-flights, logs
 `WARN: skipping <container>/<destination>: source unreadable (...)`,
 and continues with the remaining targets.
 
+## Monitoring
+
+conba has meaningful exit codes, JSON output, and sends metrics and traces to any
+OpenTelemetry collector, for example Prometheus, Jaeger or OpenObserve. See
+[docs/monitoring.md](docs/monitoring.md).
+
 ## Container Labels
 
 Configure per-container behavior with Docker labels:
