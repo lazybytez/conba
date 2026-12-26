@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/lazybytez/conba/internal/backup"
@@ -13,8 +14,6 @@ import (
 	"github.com/lazybytez/conba/internal/report"
 	"github.com/lazybytez/conba/internal/restic"
 )
-
-const eventTarget = "forget.target"
 
 // Func is the signature for a forget operation on a tag set with a
 // policy and options. Mirrors restic.Client.Forget so tests can inject
@@ -33,6 +32,8 @@ type Options struct {
 	AllHosts bool
 	DryRun   bool
 	Prune    bool
+	// Streams also applies retention to the snapshots of pre-backup commands.
+	Streams bool
 }
 
 // ErrTargetsFailed is returned by Run when at least one target failed
@@ -70,7 +71,8 @@ const (
 )
 
 // Run iterates targets, resolves effective retention per target, and
-// calls forgetFn once per target with the target's tags (plus host
+// calls forgetFn once per target, and once for the stream snapshots of a
+// container if opts.Streams is set, with the target's tags (plus host
 // scoping unless opts.AllHosts), emitting progress and a summary through
 // reporter. Outcomes split into succeeded / skipped / failed buckets.
 func Run(
@@ -87,8 +89,12 @@ func Run(
 
 	totals := struct{ succeeded, skipped, failed int }{succeeded: 0, skipped: 0, failed: 0}
 
-	for _, target := range targets {
-		switch runTarget(ctx, target, forgetFn, globalRetention, opts, reporter) {
+	for _, scope := range buildScopes(targets, opts) {
+		if scope.firstOfContainer {
+			warnEmptyLabel(scope.target, reporter)
+		}
+
+		switch runScope(ctx, scope, forgetFn, globalRetention, opts, reporter) {
 		case outcomeSucceeded:
 			totals.succeeded++
 		case outcomeSkipped:
@@ -115,31 +121,29 @@ func Run(
 	return nil
 }
 
-func runTarget(
+func runScope(
 	ctx context.Context,
-	target discovery.Target,
+	scope scope,
 	forgetFn Func,
 	globalRetention config.RetentionConfig,
 	opts Options,
 	reporter report.Reporter,
 ) targetOutcome {
-	policy, source, err := Resolve(target, globalRetention)
+	policy, source, err := Resolve(scope.target, globalRetention)
 	if err != nil {
-		raw := target.Container.Labels[filter.LabelRetention]
+		raw := scope.target.Container.Labels[filter.LabelRetention]
 		reporter.Emit(report.Event{
 			Level: report.LevelError,
 			Style: report.StyleError,
-			Name:  eventTarget,
+			Name:  scope.event(),
 			Message: fmt.Sprintf(
-				"Failed %s/%s: invalid retention label %q: %v",
-				target.Container.Name, target.Mount.Name, raw, err,
+				"Failed %s: invalid retention label %q: %v",
+				scope.name(), raw, err,
 			),
-			Fields: []report.Field{
-				report.F("container", target.Container.Name),
-				report.F("volume", target.Mount.Name),
+			Fields: scope.fields(
 				report.F("outcome", "failed"),
 				report.F("error", err.Error()),
-			},
+			),
 		})
 
 		return outcomeFailed
@@ -148,51 +152,46 @@ func runTarget(
 	if source == ResolutionNone {
 		reporter.Emit(report.Event{
 			Level: report.LevelInfo,
-			Name:  eventTarget,
+			Name:  scope.event(),
 			Message: fmt.Sprintf(
-				"Skipped %s/%s: no retention policy configured (label empty, global empty)",
-				target.Container.Name, target.Mount.Name,
+				"Skipped %s: no retention policy configured (label empty, global empty)",
+				scope.name(),
 			),
-			Fields: []report.Field{
-				report.F("container", target.Container.Name),
-				report.F("volume", target.Mount.Name),
+			Fields: scope.fields(
 				report.F("outcome", "skipped"),
 				report.F("reason", "no retention policy configured"),
-			},
+			),
 		})
 
 		return outcomeSkipped
 	}
 
-	return applyForget(ctx, target, forgetFn, policy, opts, reporter)
+	return applyForget(ctx, scope, forgetFn, policy, opts, reporter)
 }
 
-// applyForget runs forgetFn for a target with a resolved policy and reports
+// applyForget runs forgetFn for a scope with a resolved policy and reports
 // the outcome.
 func applyForget(
 	ctx context.Context,
-	target discovery.Target,
+	scope scope,
 	forgetFn Func,
 	policy config.RetentionConfig,
 	opts Options,
 	reporter report.Reporter,
 ) targetOutcome {
-	tags := buildTags(target, opts)
 	resticOpts := restic.ForgetOptions{Prune: opts.Prune, DryRun: opts.DryRun}
 
-	err := forgetFn(ctx, tags, ToResticPolicy(policy), resticOpts)
+	err := forgetFn(ctx, scope.tags, ToResticPolicy(policy), resticOpts)
 	if err != nil {
 		reporter.Emit(report.Event{
 			Level:   report.LevelError,
 			Style:   report.StyleError,
-			Name:    eventTarget,
-			Message: fmt.Sprintf("Failed %s/%s: %v", target.Container.Name, target.Mount.Name, err),
-			Fields: []report.Field{
-				report.F("container", target.Container.Name),
-				report.F("volume", target.Mount.Name),
+			Name:    scope.event(),
+			Message: fmt.Sprintf("Failed %s: %v", scope.name(), err),
+			Fields: scope.fields(
 				report.F("outcome", "failed"),
 				report.F("error", err.Error()),
-			},
+			),
 		})
 
 		return outcomeFailed
@@ -206,40 +205,27 @@ func applyForget(
 	reporter.Emit(report.Event{
 		Level:   report.LevelInfo,
 		Style:   report.StyleSuccess,
-		Name:    eventTarget,
-		Message: fmt.Sprintf("%s %s/%s", verb, target.Container.Name, target.Mount.Name),
-		Fields: []report.Field{
-			report.F("container", target.Container.Name),
-			report.F("volume", target.Mount.Name),
+		Name:    scope.event(),
+		Message: fmt.Sprintf("%s %s", verb, scope.name()),
+		Fields: scope.fields(
 			report.F("outcome", "success"),
 			report.F("dry_run", opts.DryRun),
-		},
+		),
 	})
 
 	return outcomeSucceeded
 }
 
-// buildTags returns the tag set passed to forgetFn for a single target.
-// When opts.AllHosts is true the host-scope tag is removed so retention
-// applies across every host that writes to the repository.
-func buildTags(target discovery.Target, opts Options) []string {
-	tags := backup.BuildTags(target, opts.Hostname)
-
+// dropHostTag returns tags without the host tag when opts.AllHosts is set, so
+// that retention applies across every host that writes to the repository.
+func dropHostTag(tags []string, opts Options) []string {
 	if !opts.AllHosts {
 		return tags
 	}
 
-	filtered := make([]string, 0, len(tags))
-
-	for _, tag := range tags {
-		if strings.HasPrefix(tag, backup.HostTagPrefix) {
-			continue
-		}
-
-		filtered = append(filtered, tag)
-	}
-
-	return filtered
+	return slices.DeleteFunc(tags, func(tag string) bool {
+		return strings.HasPrefix(tag, backup.HostTagPrefix)
+	})
 }
 
 // ToResticPolicy projects a RetentionConfig onto restic's ForgetPolicy

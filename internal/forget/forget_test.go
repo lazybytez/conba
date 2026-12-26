@@ -86,6 +86,7 @@ func defaultOpts() forget.Options {
 		AllHosts: false,
 		DryRun:   false,
 		Prune:    false,
+		Streams:  false,
 	}
 }
 

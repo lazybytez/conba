@@ -202,6 +202,7 @@ func runForgetDiscovery(req *forgetRequest) error {
 	}
 
 	opts := buildForgetOptions(
+		req.cfg,
 		req.hostname,
 		req.flags.allHosts,
 		req.flags.dryRun,
