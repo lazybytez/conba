@@ -42,7 +42,7 @@ func stubForgetFn(errs ...error) (forget.Func, *[]capturedCall) {
 		tags []string,
 		policy restic.ForgetPolicy,
 		opts restic.ForgetOptions,
-	) error {
+	) (restic.ForgetSummary, error) {
 		calls = append(calls, capturedCall{
 			tags:   append([]string(nil), tags...),
 			policy: policy,
@@ -56,7 +56,7 @@ func stubForgetFn(errs ...error) (forget.Func, *[]capturedCall) {
 
 		callIndex++
 
-		return err
+		return restic.ForgetSummary{Kept: 7, Removed: 2}, err
 	}
 
 	return forgetFn, &calls
@@ -120,8 +120,8 @@ func TestRun_AllSucceed(t *testing.T) {
 		t.Errorf("want summary '2 succeeded, 0 skipped, 0 failed', got:\n%s", output)
 	}
 
-	if strings.Count(output, "Forgot from") != 2 {
-		t.Errorf("want 2 'Forgot from' lines, got:\n%s", output)
+	if strings.Count(output, "Forgot 2 of 9 snapshots of ") != 2 {
+		t.Errorf("want 2 'Forgot' lines, got:\n%s", output)
 	}
 
 	summaryRe := regexp.MustCompile(
@@ -260,8 +260,8 @@ func TestRun_DryRunSummary(t *testing.T) {
 		t.Errorf("want 'would succeed' in output, got:\n%s", output)
 	}
 
-	if strings.Count(output, "Would forget from") != 2 {
-		t.Errorf("want 2 'Would forget from' lines, got:\n%s", output)
+	if strings.Count(output, "Would forget 2 of 9 snapshots of ") != 2 {
+		t.Errorf("want 2 'Would forget' lines, got:\n%s", output)
 	}
 }
 
