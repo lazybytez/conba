@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"io"
 	"time"
+
+	"github.com/lazybytez/conba/internal/support/redact"
 )
 
 // coreJSONKeys is the number of always-present keys (time, level, event)
@@ -42,11 +44,21 @@ func (r *jsonReporter) Emit(event Event) {
 	record["event"] = event.Name
 
 	for _, field := range event.Fields {
-		record[field.Key] = field.Value
+		record[field.Key] = maskValue(field.Value)
 	}
 
 	// Best-effort: stdout write/encode failures are not actionable
 	// mid-command, and the exit code still reflects the operation outcome.
 	//nolint:errchkjson // record holds only command-supplied JSON-safe values.
 	_ = r.encoder.Encode(record)
+}
+
+// maskValue masks URL credentials in string values.
+func maskValue(value any) any {
+	text, ok := value.(string)
+	if !ok {
+		return value
+	}
+
+	return redact.Credentials(text)
 }

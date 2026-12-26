@@ -3,6 +3,8 @@ package report
 import (
 	"fmt"
 	"io"
+
+	"github.com/lazybytez/conba/internal/support/redact"
 )
 
 // ANSI color codes used in text mode.
@@ -28,7 +30,7 @@ func (r *textReporter) Out() io.Writer { return r.out }
 
 func (r *textReporter) Emit(event Event) {
 	// stdout write failures are not actionable mid-command.
-	_, _ = fmt.Fprintln(r.out, r.Colorize(event.Style, event.Message))
+	_, _ = fmt.Fprintln(r.out, r.Colorize(event.Style, redact.Credentials(event.Message)))
 }
 
 func (r *textReporter) Colorize(style Style, text string) string {
