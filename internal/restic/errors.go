@@ -22,6 +22,11 @@ var (
 	// repository.
 	ErrWrongPassword = precondition.New("wrong repository password")
 
+	// ErrRepoFormatUnsupported indicates a repository in a format that this
+	// restic does not know.
+	ErrRepoFormatUnsupported = precondition.New(
+		"the installed restic does not support the repository format")
+
 	// ErrSourceUnreadable indicates a backup source path could not be read
 	// (does not exist, permission denied) and the target should be skipped
 	// rather than counted as a failure.
@@ -47,6 +52,7 @@ const (
 	msgRepoUnset     = "Please specify repository location"
 	msgAlreadyLocked = "repository is already locked"
 	msgWrongPassword = "wrong password or no key found"
+	msgRepoFormat    = "unsupported repository version"
 	msgAlreadyInit   = "already initialized"
 	msgConfigExists  = "config file already exists"
 )
@@ -90,6 +96,8 @@ func classify(exitCode int, stderr string) error {
 		return ErrRepoLocked
 	case stringutil.ContainsAny(stderr, msgWrongPassword):
 		return ErrWrongPassword
+	case stringutil.ContainsAny(stderr, msgRepoFormat):
+		return ErrRepoFormatUnsupported
 	case stringutil.ContainsAny(stderr, msgAlreadyInit, msgConfigExists):
 		return ErrRepoAlreadyInitialized
 	case stringutil.ContainsAny(stderr, msgRepoNotFound, msgConfigMissing, msgRepoUnset):

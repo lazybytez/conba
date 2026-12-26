@@ -358,13 +358,19 @@ Text is colored on a terminal, unless `--no-color` is given or `NO_COLOR` is set
 | `2` | Some volumes failed, others succeeded. `conba run` still applies the retention then |
 | `3` | Every volume failed, conba was interrupted, or an unexpected error |
 
-### Restic version check
+### restic versions
 
-The container image bundles the restic version that conba is tested with. The
-standalone binary uses the restic of the host: `restic.binary` from the config, or
-`restic` from `PATH`. `conba version` shows both versions, and warns when they
-differ in the major or minor version, or when restic is missing or cannot be run.
-It also works without a valid config.
+conba is tested with the restic version that the container image contains. It also
+works with other versions from 0.17.0 on. The standalone binary uses the restic of
+the host: `restic.binary` from the config, or `restic` from `PATH`.
+
+- Every command that needs the repository checks the version first, and stops when
+  restic is missing or too old.
+- `conba version` shows the installed and the tested version. It warns when they
+  differ in the major or minor version, and also works without a valid config.
+- A repository can have a format that an older restic does not know. conba then
+  exits with code 1. Use the same restic version on all hosts that share a
+  repository.
 
 ## Development
 

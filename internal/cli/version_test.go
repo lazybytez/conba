@@ -420,6 +420,23 @@ func TestEmitVersion_WarnsOnMismatch(t *testing.T) {
 	}
 }
 
+func TestEmitVersion_WarnsBelowMinimum(t *testing.T) {
+	t.Parallel()
+
+	var out, diagnostics bytes.Buffer
+
+	cli.EmitVersion(
+		report.New(
+			report.ModeText, report.NewStream(&out, true), report.NewStream(&diagnostics, true)),
+		config.DefaultResticBinary, "0.18.1", "0.16.5", nil,
+	)
+
+	want := "WARNING: restic 0.16.5 is too old, conba needs 0.17.0 or newer.\n"
+	if got := diagnostics.String(); got != want {
+		t.Errorf("warnings = %q, want %q", got, want)
+	}
+}
+
 func TestEmitVersion_NoWarnOnPatchDiff(t *testing.T) {
 	t.Parallel()
 

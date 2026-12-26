@@ -70,7 +70,7 @@ func runSnapshots(cmd *cobra.Command, _ []string) error {
 
 	filters := readSnapshotFilters(cmd.Flags())
 
-	client, err := restic.New(cfg.Restic, logger)
+	client, err := restic.Open(cmd.Context(), cfg.Restic, logger)
 	if err != nil {
 		return fmt.Errorf("create restic client: %w", err)
 	}
