@@ -34,7 +34,6 @@ func newTestClient(t *testing.T, repoPath string, password string) *restic.Clien
 		Repository:   repoPath,
 		Password:     password,
 		PasswordFile: "",
-		ExtraArgs:    nil,
 		Environment:  nil,
 	}
 

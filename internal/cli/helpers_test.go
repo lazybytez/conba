@@ -70,7 +70,6 @@ func assertRunEFailsWithMissingRepo(t *testing.T, newCmd func() *cobra.Command) 
 		Repository:   "",
 		Password:     "secret",
 		PasswordFile: "",
-		ExtraArgs:    nil,
 		Environment:  nil,
 	})
 

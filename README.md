@@ -82,6 +82,8 @@ output:
   format: "text"
 ```
 
+conba rejects a config with unknown keys, so a typo cannot go unnoticed.
+
 `restic.environment` sets variables for restic. The names are converted to upper case.
 restic also sees these variables of the conba process, unless the config sets them:
 `HOME`, `PATH`, `TMPDIR`, `XDG_CACHE_HOME`, the proxy variables, `SSH_AUTH_SOCK`,

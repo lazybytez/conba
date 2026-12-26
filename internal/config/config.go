@@ -52,6 +52,9 @@ var ErrInvalidFilterPattern = precondition.New("invalid filter pattern")
 // ErrInvalidRuntimeType indicates a runtime type value that is not supported.
 var ErrInvalidRuntimeType = precondition.New("invalid runtime type")
 
+// ErrInvalidRetention indicates a retention value below zero.
+var ErrInvalidRetention = precondition.New("invalid retention")
+
 // ErrMissingRepository indicates restic.repository is not configured.
 var ErrMissingRepository = precondition.New(
 	"restic.repository is required but not configured",
@@ -93,6 +96,14 @@ func (r RetentionConfig) IsEmpty() bool {
 		r.KeepYearly == 0
 }
 
+func (r RetentionConfig) validate() error {
+	if min(r.KeepDaily, r.KeepWeekly, r.KeepMonthly, r.KeepYearly) < 0 {
+		return fmt.Errorf("%w: the keep_* values must not be negative", ErrInvalidRetention)
+	}
+
+	return nil
+}
+
 // PreBackupCommandsConfig holds configuration for commands executed inside
 // containers before each backup.
 type PreBackupCommandsConfig struct {
@@ -105,7 +116,6 @@ type ResticConfig struct {
 	Repository   string            `mapstructure:"repository"`
 	Password     string            `mapstructure:"password"`
 	PasswordFile string            `mapstructure:"password_file"`
-	ExtraArgs    []string          `mapstructure:"extra_args"`
 	Environment  map[string]string `mapstructure:"environment"`
 }
 
@@ -169,8 +179,8 @@ type OutputConfig struct {
 
 // Load reads configuration from the given file path, or from conba.yaml in the
 // user or system config directory when cfgFile is empty. Environment variables
-// and built-in defaults complete it. It returns the validated
-// configuration or an error.
+// and built-in defaults complete it. A key that conba does not know is
+// an error. It returns the validated configuration.
 func Load(cfgFile string) (*Config, error) {
 	viperInstance := viper.New()
 
@@ -187,9 +197,9 @@ func Load(cfgFile string) (*Config, error) {
 
 	var cfg Config
 
-	err = viperInstance.Unmarshal(&cfg)
+	err = viperInstance.UnmarshalExact(&cfg)
 	if err != nil {
-		return nil, fmt.Errorf("unmarshaling config: %w", err)
+		return nil, fmt.Errorf("reading config: %w", err)
 	}
 
 	err = cfg.validate()
@@ -276,6 +286,11 @@ func (c *Config) validate() error {
 			c.Runtime.Type,
 			RuntimeTypeDocker,
 		)
+	}
+
+	err = c.Retention.validate()
+	if err != nil {
+		return err
 	}
 
 	err = validateFilterPatterns(c.Discovery.Include)
