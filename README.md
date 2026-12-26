@@ -382,7 +382,11 @@ Hosts can share a repository. Every snapshot carries the name of its host, and
 Backups of several hosts can run at the same time. Retention needs the repository for
 itself, so conba waits up to `restic.lock_timeout` (default `10m`, `0` turns it off)
 for the other hosts. `conba status` does not wait and shows that the repository is
-locked.
+locked. It also lists the number of snapshots and the latest one of every host:
+
+```sh
+conba status -o json | jq -r 'select(.event == "repo.host") | [.host, .latest] | @tsv'
+```
 
 ## Development
 

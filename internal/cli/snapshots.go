@@ -110,7 +110,7 @@ func emitSnapshots(reporter report.Reporter, snapshots []restic.Snapshot) {
 			Fields: []report.Field{
 				report.F("id", snap.ID),
 				report.F("short_id", snap.ShortID),
-				report.F("time", format.Time(snap.Time.UTC())),
+				report.F("created", format.Timestamp(snap.Time)),
 				report.F("container", extractTag(snap.Tags, tagPrefixContainer)),
 				report.F("volume", extractTag(snap.Tags, tagPrefixVolume)),
 				report.F("hostname", extractTag(snap.Tags, tagPrefixHostname)),
@@ -172,7 +172,7 @@ func printSnapshots(out io.Writer, snapshots []restic.Snapshot) error {
 	for _, snap := range snapshots {
 		_, err = fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%s\n",
 			snap.ShortID,
-			format.Time(snap.Time.UTC()),
+			format.Time(snap.Time),
 			extractTag(snap.Tags, tagPrefixContainer),
 			extractTag(snap.Tags, tagPrefixVolume),
 			extractTag(snap.Tags, tagPrefixHostname),
@@ -220,6 +220,9 @@ func buildFilterTags(container, volume, hostname string) []string {
 	return tags
 }
 
+// noTag is shown for a snapshot without the tag.
+const noTag = "-"
+
 // extractTag returns the value portion of the first tag whose key matches
 // prefix, or "-" if no such tag is present.
 func extractTag(tags []string, prefix string) string {
@@ -229,5 +232,5 @@ func extractTag(tags []string, prefix string) string {
 		}
 	}
 
-	return "-"
+	return noTag
 }

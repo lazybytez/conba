@@ -3,8 +3,10 @@
 package e2e_test
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // TestStatus_Uninitialized asserts that `conba status` against a missing
@@ -62,4 +64,30 @@ func TestStatus_Initialized(t *testing.T) {
 	requireSuccess(t, result, "conba status")
 	requireStdoutContains(t, result, "Status:     ready")
 	requireStdoutContains(t, result, repoPath)
+}
+
+// TestStatus_ReportsHosts asserts status names the host of the snapshots and
+// when its latest one was taken.
+func TestStatus_ReportsHosts(t *testing.T) {
+	cfg, _, _ := volumeRestoreSetup(t)
+
+	hostname, err := os.Hostname()
+	if err != nil {
+		t.Fatalf("read hostname: %v", err)
+	}
+
+	result := runConba(t, cfg, "status", "-o", "json")
+	requireSuccess(t, result, "conba status -o json")
+
+	host := requireEvent(t, result.Stdout, "repo.host")
+	if host["host"] != hostname {
+		t.Errorf("host = %v, want %s", host["host"], hostname)
+	}
+
+	latest, _ := host["latest"].(string)
+
+	taken, err := time.Parse(time.RFC3339, latest)
+	if err != nil || time.Since(taken) > time.Hour {
+		t.Errorf("latest = %q (%v), want the time of the backup", latest, err)
+	}
 }
