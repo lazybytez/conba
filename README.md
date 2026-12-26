@@ -57,6 +57,7 @@ or pass any other path with `-c`. The working directory is not searched:
 restic:
   repository: "s3:s3.amazonaws.com/my-bucket"
   password_file: "/run/secrets/restic-password"
+  lock_timeout: "10m"
   environment:
     AWS_ACCESS_KEY_ID: "..."
     AWS_SECRET_ACCESS_KEY: "..."
@@ -371,6 +372,17 @@ the host: `restic.binary` from the config, or `restic` from `PATH`.
 - A repository can have a format that an older restic does not know. conba then
   exits with code 1. Use the same restic version on all hosts that share a
   repository.
+
+### Several hosts, one repository
+
+Hosts can share a repository. Every snapshot carries the name of its host, and
+`forget`, `run` and `restore` only touch the snapshots of the own host unless
+`--all-hosts` is given.
+
+Backups of several hosts can run at the same time. Retention needs the repository for
+itself, so conba waits up to `restic.lock_timeout` (default `10m`, `0` turns it off)
+for the other hosts. `conba status` does not wait and shows that the repository is
+locked.
 
 ## Development
 
