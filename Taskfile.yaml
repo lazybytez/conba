@@ -26,6 +26,10 @@ vars:
   DOCKER_EXECUTABLE: '{{.DOCKER_EXECUTABLE | default "docker"}}'
   IMAGE_NAME: '{{.IMAGE_NAME | default "ghcr.io/lazybytez/conba"}}'
   IMAGE_TAG: '{{.IMAGE_TAG | default "edge"}}'
+  # The platforms of the image. Other platforms than that of the host need emulation.
+  IMAGE_ARCHS: '{{.IMAGE_ARCHS | default "amd64 arm64"}}'
+  DOCKER_SOCKET_GID:
+    sh: stat -c %g /var/run/docker.sock 2>/dev/null || echo 0
   LINUX_UID:
     sh: id -u
   LINUX_GID:

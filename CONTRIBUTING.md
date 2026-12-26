@@ -67,4 +67,9 @@ See the [README](README.md) for full details.
 
 Every push to `main` publishes the image `ghcr.io/lazybytez/conba:edge`. A tag such as
 `v1.2.3` publishes the images `v1.2.3`, `v1.2` and `latest`, and a GitHub release with
-binaries for Linux. Run `task release:snapshot` to build the same archives locally.
+binaries for Linux. GoReleaser builds everything. `task release:snapshot` does the same without
+publishing, and `task docker:build` only builds the image for your platform.
+
+The image and the archives contain the licenses of all included software. The build collects
+them and fails when a Go module has none. Before you add a dependency, check that its license
+allows the use in an MIT project.

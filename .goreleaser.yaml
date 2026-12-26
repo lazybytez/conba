@@ -18,16 +18,49 @@ builds:
       - -X github.com/lazybytez/conba/internal/build.CommitSHA={{ .ShortCommit }}
       - -X github.com/lazybytez/conba/internal/build.RecommendedResticVersion={{ .Env.RESTIC_VERSION }}
     mod_timestamp: "{{ .CommitTimestamp }}"
+    hooks:
+      post:
+        - sh devops/licenses/go.sh "{{ .Path }}" "dist/licenses/{{ .Arch }}.txt"
 
 archives:
   - formats: [tar.gz]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+      - src: "dist/licenses/{{ .Arch }}.txt"
+        dst: THIRD_PARTY_LICENSES.txt
 
 checksum:
   name_template: checksums.txt
 
+dockers_v2:
+  - dockerfile: Containerfile
+    images:
+      - "{{ .Env.IMAGE_NAME }}"
+    # Empty tags are left out.
+    tags:
+      - "{{ .Tag }}"
+      - '{{ if not (or (eq .Tag "edge") .Prerelease) }}v{{ .Major }}.{{ .Minor }}{{ end }}'
+      - '{{ if not (or (eq .Tag "edge") .Prerelease) }}latest{{ end }}'
+    platforms:
+      - '{{ if contains .Env.IMAGE_ARCHS "amd64" }}linux/amd64{{ end }}'
+      - '{{ if contains .Env.IMAGE_ARCHS "arm64" }}linux/arm64{{ end }}'
+    extra_files:
+      - LICENSE
+      - devops/licenses
+      - dist/licenses
+    build_args:
+      restic_version: "{{ .Env.RESTIC_VERSION }}"
+    labels:
+      org.opencontainers.image.created: "{{ .Date }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"
+      org.opencontainers.image.version: "{{ .Tag }}"
+
 changelog:
   use: github-native
+  disable: '{{ eq .Tag "edge" }}'
 
 release:
   prerelease: auto
+  disable: '{{ eq .Tag "edge" }}'

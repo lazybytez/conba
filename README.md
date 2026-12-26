@@ -433,6 +433,16 @@ Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ###### Copyright (c) [Lazy Bytez][team-url]. All rights reserved | Licensed under the MIT license.
 
+## License
+
+conba is released under the [MIT License](LICENSE). It is an independent project and not
+affiliated with restic.
+
+The container image also contains [restic](https://github.com/restic/restic), which is released
+under the BSD 2-Clause License, and packages of Alpine Linux. The licenses of all included
+software are in `/usr/share/licenses` in the image and in `THIRD_PARTY_LICENSES.txt` in the
+release archives.
+
 <!-- Badges -->
 
 [license-badge]: https://img.shields.io/github/license/lazybytez/conba?style=for-the-badge&colorA=302D41&colorB=a6e3a1

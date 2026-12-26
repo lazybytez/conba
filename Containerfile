@@ -1,12 +1,14 @@
 # Stage 0a: Source the pinned restic binary
 FROM docker.io/restic/restic:0.20.0 AS restic
 
-# The binary of the build platform reports the version, so that no emulation is
-# needed. The build fails when the output does not contain a version.
-FROM --platform=$BUILDPLATFORM docker.io/restic/restic:0.20.0 AS restic-version
+# The restic image does not contain the licenses of restic and its libraries.
+FROM --platform=$BUILDPLATFORM docker.io/library/golang:1.27 AS restic-licenses
 
-RUN restic version | sed -n 's|^restic \([0-9]*\.[0-9]*\.[0-9]*\) .*|\1|p' > /restic-version && \
-    grep -q . /restic-version
+COPY --link devops/licenses/go.sh /go.sh
+COPY --from=restic --link /usr/bin/restic /restic
+
+ARG restic_version
+RUN sh /go.sh /restic /licenses/restic.txt "github.com/restic/restic@v${restic_version}"
 
 # Stage 0b: Source the pinned Docker CLI binary (and the compose plugin)
 FROM docker.io/library/docker:29.10.2-cli AS docker-cli
@@ -28,37 +30,32 @@ RUN go install gotest.tools/gotestsum@${gotestsum_version} && \
     docker --version && \
     docker compose version
 
-# Stage 2: Build the conba binary
-FROM --platform=$BUILDPLATFORM docker.io/library/golang:1.27 AS builder
-
-ARG app_version=edge
-ARG build_commit_sha=unknown
-ARG TARGETOS
-ARG TARGETARCH
-
-WORKDIR /build
-
-COPY --link go.mod go.sum ./
-RUN go mod download && go mod verify
-
-COPY --link . .
-COPY --from=restic-version /restic-version /restic-version
-RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -buildvcs=false \
-    -ldflags "-X github.com/lazybytez/conba/internal/build.Version=${app_version} -X github.com/lazybytez/conba/internal/build.CommitSHA=${build_commit_sha} -X github.com/lazybytez/conba/internal/build.RecommendedResticVersion=$(cat /restic-version)" \
-    -o /build/conba ./cmd/conba
-
-# Stage 3: Minimal runtime image
+# Stage 2: Minimal runtime image. GoReleaser builds it and adds the conba binary.
 # Runs as root: conba needs access to the Docker socket (root:docker 660)
 # and /var/lib/docker/volumes (root-owned) to snapshot container volumes.
-FROM docker.io/library/alpine:3.25 AS base
+FROM docker.io/library/alpine:3.25 AS packages
 
 RUN apk add --no-cache tini && \
     rm -rf /var/cache/apk/* /tmp/*
 
+FROM packages AS alpine-licenses
+
+COPY --link devops/licenses/alpine.sh /alpine.sh
+RUN sh /alpine.sh /licenses/alpine.txt
+
+FROM packages AS base
+
+ARG TARGETPLATFORM
+ARG TARGETARCH
+
 WORKDIR /app
 
-COPY --from=builder --link --chmod=755 /build/conba ./conba
+COPY --link --chmod=755 ${TARGETPLATFORM}/conba ./conba
 COPY --from=restic --link --chmod=755 /usr/bin/restic /usr/local/bin/restic
+COPY --link LICENSE /usr/share/licenses/conba/LICENSE
+COPY --link dist/licenses/${TARGETARCH}.txt /usr/share/licenses/third-party/conba.txt
+COPY --from=restic-licenses --link /licenses/ /usr/share/licenses/third-party/
+COPY --from=alpine-licenses --link /licenses/ /usr/share/licenses/third-party/
 
 LABEL org.opencontainers.image.title="conba"
 LABEL org.opencontainers.image.description="A simple restic-based container volume backup tool"
