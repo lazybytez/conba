@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/lazybytez/conba/internal/discovery"
 	"github.com/lazybytez/conba/internal/filter"
 	"github.com/lazybytez/conba/internal/report"
 	"github.com/lazybytez/conba/internal/restic"
 	"github.com/lazybytez/conba/internal/runtime"
+	"github.com/lazybytez/conba/internal/support/format"
 )
 
 const (
@@ -42,7 +44,7 @@ func (e *RunError) Is(target error) bool {
 }
 
 // Func is the signature for a backup operation on a single path with tags.
-type Func func(ctx context.Context, path string, tags []string) error
+type Func func(ctx context.Context, path string, tags []string) (restic.BackupSummary, error)
 
 // Options bundles the dependencies and inputs required by Run.
 type Options struct {
@@ -64,9 +66,10 @@ const (
 
 // counts aggregates per-target outcomes across a backup cycle.
 type counts struct {
-	succeeded int
-	skipped   int
-	failed    int
+	succeeded  int
+	skipped    int
+	failed     int
+	bytesAdded uint64
 }
 
 func (c *counts) add(o targetOutcome) {
@@ -103,7 +106,7 @@ func Run(
 		return nil
 	}
 
-	totals := counts{succeeded: 0, skipped: 0, failed: 0}
+	totals := counts{succeeded: 0, skipped: 0, failed: 0, bytesAdded: 0}
 
 	for _, group := range discovery.GroupByContainer(targets) {
 		runGroup(ctx, group, opts, reporter, &totals)
@@ -117,13 +120,14 @@ func Run(
 		Level: report.LevelInfo,
 		Name:  "backup.summary",
 		Message: fmt.Sprintf(
-			"Backup complete: %d succeeded, %d skipped, %d failed.",
-			totals.succeeded, totals.skipped, totals.failed,
+			"Backup complete: %d succeeded, %d skipped, %d failed, %s added.",
+			totals.succeeded, totals.skipped, totals.failed, format.Bytes(totals.bytesAdded),
 		),
 		Fields: []report.Field{
 			report.F("succeeded", totals.succeeded),
 			report.F("skipped", totals.skipped),
 			report.F("failed", totals.failed),
+			report.F("bytes_added", totals.bytesAdded),
 		},
 	})
 
@@ -201,7 +205,7 @@ func runVolumeOnly(
 			return
 		}
 
-		totals.add(runTarget(ctx, target, backupFn, hostname, reporter))
+		runTarget(ctx, target, backupFn, hostname, reporter, totals)
 	}
 }
 
@@ -216,7 +220,7 @@ func runStreamOnce(
 	reporter report.Reporter,
 	totals *counts,
 ) {
-	err := RunStream(ctx, spec, containerName, opts.Hostname, opts.Execer, opts.StreamFn)
+	summary, err := RunStream(ctx, spec, containerName, opts.Hostname, opts.Execer, opts.StreamFn)
 	if err != nil {
 		reporter.Emit(report.Event{
 			Level:   report.LevelError,
@@ -235,17 +239,10 @@ func runStreamOnce(
 		return
 	}
 
-	reporter.Emit(report.Event{
-		Level:   report.LevelInfo,
-		Style:   report.StyleSuccess,
-		Name:    eventStream,
-		Message: fmt.Sprintf("Backed up %s stream", containerName),
-		Fields: []report.Field{
-			report.F("container", containerName),
-			report.F("outcome", "success"),
-		},
-	})
+	emitSuccess(reporter, eventStream, containerName+" stream", summary,
+		report.F("container", containerName))
 
+	totals.bytesAdded += summary.BytesAdded
 	totals.add(outcomeSucceeded)
 }
 
@@ -287,14 +284,15 @@ func runVolumesForLabeledGroup(
 	runVolumeOnly(ctx, group, backupFn, hostname, reporter, totals)
 }
 
-// runTarget backs up a single target and returns the outcome.
+// runTarget backs up a single target and counts the outcome.
 func runTarget(
 	ctx context.Context,
 	target discovery.Target,
 	backupFn Func,
 	hostname string,
 	reporter report.Reporter,
-) targetOutcome {
+	totals *counts,
+) {
 	if target.Mount.Source == "" {
 		reporter.Emit(report.Event{
 			Level: report.LevelWarn,
@@ -311,29 +309,51 @@ func runTarget(
 			},
 		})
 
-		return outcomeSkipped
+		totals.add(outcomeSkipped)
+
+		return
 	}
 
 	tags := BuildVolumeTags(target, hostname)
 
-	err := backupFn(ctx, target.Mount.Source, tags)
+	summary, err := backupFn(ctx, target.Mount.Source, tags)
 	if err != nil {
-		return reportTargetError(reporter, target, err)
+		totals.add(reportTargetError(reporter, target, err))
+
+		return
+	}
+
+	emitSuccess(reporter, eventTarget, target.Container.Name+"/"+target.Mount.Name, summary,
+		report.F("container", target.Container.Name), report.F("volume", target.Mount.Name))
+
+	totals.bytesAdded += summary.BytesAdded
+	totals.add(outcomeSucceeded)
+}
+
+// emitSuccess reports a finished backup of subject. Without a snapshot ID the
+// summary is unknown and left out.
+func emitSuccess(
+	reporter report.Reporter, event, subject string,
+	summary restic.BackupSummary, identity ...report.Field,
+) {
+	message := "Backed up " + subject
+	fields := slices.Concat(identity, []report.Field{report.F("outcome", "success")})
+
+	if summary.SnapshotID != "" {
+		message += ": " + summary.String()
+		fields = append(fields,
+			report.F("snapshot", summary.SnapshotID),
+			report.F("files", summary.Files),
+			report.F("bytes_processed", summary.BytesProcessed),
+			report.F("bytes_added", summary.BytesAdded),
+			report.F("duration_seconds", summary.Seconds),
+		)
 	}
 
 	reporter.Emit(report.Event{
-		Level:   report.LevelInfo,
-		Style:   report.StyleSuccess,
-		Name:    eventTarget,
-		Message: fmt.Sprintf("Backed up %s/%s", target.Container.Name, target.Mount.Name),
-		Fields: []report.Field{
-			report.F("container", target.Container.Name),
-			report.F("volume", target.Mount.Name),
-			report.F("outcome", "success"),
-		},
+		Level: report.LevelInfo, Style: report.StyleSuccess,
+		Name: event, Message: message, Fields: fields,
 	})
-
-	return outcomeSucceeded
 }
 
 // reportTargetError emits the warn (source unreadable) or error (failure)
