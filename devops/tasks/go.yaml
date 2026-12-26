@@ -34,6 +34,11 @@ tasks:
     cmds:
       - '{{.DOCKER_RUN}} {{.LINT_IMAGE}} golangci-lint run --build-tags=e2e ./...'
 
+  vulncheck:
+    desc: Report known vulnerabilities in code that conba calls
+    cmds:
+      - '{{.DOCKER_RUN}} {{.GO_IMAGE}} go run golang.org/x/vuln/cmd/govulncheck@{{.GOVULNCHECK_VERSION}} ./...'
+
   coverage:
     desc: Run tests with coverage report
     cmds:
