@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 
 	"github.com/lazybytez/conba/internal/backup"
@@ -10,6 +12,8 @@ import (
 	"github.com/lazybytez/conba/internal/forget"
 	"github.com/lazybytez/conba/internal/report"
 	"github.com/lazybytez/conba/internal/restic"
+	"github.com/lazybytez/conba/internal/support/redact"
+	"github.com/spf13/cobra"
 )
 
 // Process exit codes. They let automation distinguish a misconfiguration
@@ -24,25 +28,21 @@ const (
 // Main runs the conba CLI and returns the process exit code. It is the
 // single entry point called by package main.
 func Main() int {
-	err := Execute()
+	cmd, err := execute()
 	if err == nil {
 		return exitOK
 	}
 
-	reportFatal(err)
+	reportFatal(cmd.ErrOrStderr(), failureMode(cmd), err)
 
 	return exitCode(err)
 }
 
-// reportFatal emits the terminal error: a fatal event on stdout in json
-// mode (resolved from CONBA_OUTPUT_FORMAT and the stdout terminal), or an
-// "error:" line on stderr otherwise. The reporter built in the command
-// context is gone by the time Execute returns, so the mode is re-resolved
-// here without the --output flag.
-func reportFatal(err error) {
-	mode, _ := report.Resolve("", os.Getenv("CONBA_OUTPUT_FORMAT"), os.Stdout)
+// reportFatal writes the final error to out: a fatal event in JSON mode, an
+// "error:" line otherwise.
+func reportFatal(out io.Writer, mode report.Mode, err error) {
 	if mode == report.ModeJSON {
-		report.New(report.ModeJSON, os.Stdout, false).Emit(report.Event{
+		report.New(mode, out, false).Emit(report.Event{
 			Level:   report.LevelError,
 			Name:    "fatal",
 			Message: err.Error(),
@@ -52,7 +52,24 @@ func reportFatal(err error) {
 		return
 	}
 
-	_, _ = fmt.Fprintf(os.Stderr, "error: %v\n", err)
+	_, _ = fmt.Fprintf(out, "error: %s\n", redact.Credentials(err.Error()))
+}
+
+// failureMode returns the output mode of cmd. When cmd failed before its config
+// was loaded, only the flag and the environment decide.
+func failureMode(cmd *cobra.Command) report.Mode {
+	if config.FromContext(cmd.Context()) != nil {
+		return report.FromContext(cmd.Context()).Mode()
+	}
+
+	mode, err := report.ParseMode(
+		cmp.Or(flagString(cmd.Flags(), "output"), os.Getenv("CONBA_OUTPUT_FORMAT")),
+	)
+	if err != nil {
+		return report.ModeText
+	}
+
+	return mode
 }
 
 // exitCode maps err to a process exit code: exitUsage for
@@ -91,7 +108,7 @@ func isPreconditionError(err error) bool {
 		config.ErrMissingRepository,
 		config.ErrMissingPassword,
 		config.ErrInvalidLogLevel,
-		config.ErrInvalidOutputFormat,
+		report.ErrInvalidMode,
 		config.ErrInvalidRuntimeType,
 		config.ErrInvalidFilterPattern,
 		restic.ErrRepoLocked,

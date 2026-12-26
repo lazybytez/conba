@@ -9,6 +9,7 @@ import (
 	"github.com/lazybytez/conba/internal/cli"
 	"github.com/lazybytez/conba/internal/config"
 	"github.com/lazybytez/conba/internal/forget"
+	"github.com/lazybytez/conba/internal/report"
 	"github.com/lazybytez/conba/internal/restic"
 )
 
@@ -80,7 +81,7 @@ func TestExitCode_Preconditions(t *testing.T) {
 		},
 		{
 			name: "invalid output format",
-			err:  fmt.Errorf("load config: %w", config.ErrInvalidOutputFormat),
+			err:  fmt.Errorf("load config: %w", report.ErrInvalidMode),
 			want: 1,
 		},
 		{

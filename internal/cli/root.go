@@ -1,5 +1,5 @@
-// Package cli assembles the conba command tree and provides the Execute
-// entry point called by main.
+// Package cli assembles the conba command tree and provides the Main
+// entry point called by package main.
 package cli
 
 import (
@@ -75,13 +75,12 @@ func NewRootCommand() *cobra.Command {
 	return cmd
 }
 
-// Execute builds the root command and runs it. It is the single entry point
-// called by main.
-func Execute() error {
-	err := NewRootCommand().Execute()
+// execute builds the root command, runs it and returns the command that ran.
+func execute() (*cobra.Command, error) {
+	cmd, err := NewRootCommand().ExecuteC()
 	if err != nil {
-		return fmt.Errorf("executing command: %w", err)
+		return cmd, fmt.Errorf("executing command: %w", err)
 	}
 
-	return nil
+	return cmd, nil
 }
