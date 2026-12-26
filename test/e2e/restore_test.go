@@ -108,16 +108,6 @@ func dockerExec(t *testing.T, name string, args ...string) string {
 	return string(out)
 }
 
-// restoredVolumeFile returns the path inside targetDir where a restored
-// volume snapshot stores filename. conba backs up the docker volume host
-// path /var/lib/docker/volumes/<vol>/_data, so restic re-creates that
-// tree under --target.
-func restoredVolumeFile(targetDir, volumeName, filename string) string {
-	return filepath.Join(
-		targetDir, "var", "lib", "docker", "volumes", volumeName, "_data", filename,
-	)
-}
-
 // TestRestore_VolumeMode_HappyPath asserts that a volume restore writes
 // the snapshot's payload to the requested target path even after the
 // live volume has diverged.
@@ -138,7 +128,7 @@ func TestRestore_VolumeMode_HappyPath(t *testing.T) {
 	)
 	requireSuccess(t, restoreResult, "conba restore (volume happy path)")
 
-	got := readFile(t, restoredVolumeFile(target, volumeName, "payload.txt"))
+	got := readFile(t, filepath.Join(target, "payload.txt"))
 	if string(got) != restoreVolumePayload {
 		t.Fatalf("restored payload = %q, want %q", string(got), restoreVolumePayload)
 	}
@@ -209,7 +199,7 @@ func TestRestore_VolumeMode_ForceOverwritesNonEmptyDestination(t *testing.T) {
 	)
 	requireSuccess(t, restoreResult, "conba restore --force")
 
-	got := readFile(t, restoredVolumeFile(target, volumeName, "payload.txt"))
+	got := readFile(t, filepath.Join(target, "payload.txt"))
 	if string(got) != restoreVolumePayload {
 		t.Fatalf("restored payload = %q, want %q", string(got), restoreVolumePayload)
 	}
@@ -500,5 +490,34 @@ func TestRestore_StreamMode_CommandOutputStaysOffStdout(t *testing.T) {
 	if size, ok := event["output_bytes"].(float64); !ok ||
 		size < float64(len(restoreStreamPayload)) {
 		t.Errorf("output_bytes = %v", event["output_bytes"])
+	}
+}
+
+// TestRestore_VolumeMode_IntoLiveVolume asserts that a restore into the
+// directory of a volume brings the data back for the container.
+func TestRestore_VolumeMode_IntoLiveVolume(t *testing.T) {
+	cfg, containerName, volumeName := volumeRestoreSetup(t)
+
+	dockerExec(t, containerName, "sh", "-c", "echo broken > /data/payload.txt")
+
+	result := runConba(t, cfg, "restore",
+		"--container", containerName,
+		"--volume", volumeName,
+		"--to", "/var/lib/docker/volumes/"+volumeName+"/_data",
+		"--force",
+	)
+	requireSuccess(t, result, "conba restore into the live volume")
+
+	if got := dockerExec(
+		t,
+		containerName,
+		"cat",
+		"/data/payload.txt",
+	); got != restoreVolumePayload {
+		t.Errorf("the container reads %q, want %q", got, restoreVolumePayload)
+	}
+
+	if got := dockerExec(t, containerName, "ls", "/data"); strings.TrimSpace(got) != "payload.txt" {
+		t.Errorf("the volume contains %q, want only payload.txt", got)
 	}
 }

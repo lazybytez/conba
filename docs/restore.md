@@ -25,17 +25,16 @@ Restore into an empty directory first and look at the data:
 conba restore --container app --volume app-data --to /srv/restore
 ```
 
-The files keep their full path, so they are in
-`/srv/restore/var/lib/docker/volumes/app-data/_data`.
+The directory then has the content of the volume, with owners and permissions.
 
 To replace the content of the live volume:
 
 1. Stop the container. conba does not do that for you.
-2. Restore to `/`, which puts the files back to where they came from. `--force` is needed
-   because `/` is not empty:
+2. Restore into the directory of the volume. `--force` is needed when it is not empty:
 
    ```sh
-   conba restore --container app --volume app-data --to / --force
+   conba restore --container app --volume app-data --force \
+     --to /var/lib/docker/volumes/app-data/_data
    ```
 
    This overwrites changed files and brings back deleted ones. Files that are newer than the
@@ -43,8 +42,12 @@ To replace the content of the live volume:
 
 3. Start the container.
 
+For a bind mount, `--volume` is its path on the host. If it is a single file, `--to` is the
+directory for the file.
+
 When conba runs in a container, `--to` is a path in that container. Mount the target
-directory. To restore to `/`, mount `/var/lib/docker/volumes` without `:ro`.
+directory. To restore into a volume, mount
+`/var/lib/docker/volumes` without `:ro`.
 
 ## A dump
 
