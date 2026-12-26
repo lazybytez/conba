@@ -19,46 +19,47 @@ import (
 	"github.com/lazybytez/conba/internal/restore"
 	"github.com/lazybytez/conba/internal/runtime"
 	"github.com/lazybytez/conba/internal/runtime/docker"
+	"github.com/lazybytez/conba/internal/support/precondition"
 	"github.com/spf13/cobra"
 )
 
 // errNoRestoreCommand is returned when stream-mode restore has no command
 // available from either --to-command or the restore-command label.
-var errNoRestoreCommand = errors.New("no restore command available")
+var errNoRestoreCommand = precondition.New("no restore command available")
 
 // Pre-resolution flag combination errors.
 var (
-	errVolumeAndToCommandExclusive = errors.New(
+	errVolumeAndToCommandExclusive = precondition.New(
 		"--volume and --to-command are mutually exclusive",
 	)
-	errToAndToCommandExclusive = errors.New(
+	errToAndToCommandExclusive = precondition.New(
 		"--to and --to-command are mutually exclusive",
 	)
-	errForceRequiresTo = errors.New("--force requires --to")
+	errForceRequiresTo = precondition.New("--force requires --to")
 )
 
 // Mode-mismatch errors raised once a snapshot has been resolved.
 var (
-	errToCommandOnVolumeSnapshot = errors.New(
+	errToCommandOnVolumeSnapshot = precondition.New(
 		"--to-command applies to stream snapshots only; volume snapshots use --to",
 	)
-	errVolumeRestoreNeedsTo = errors.New("volume restore requires --to <path>")
-	errAmbiguousVolume      = errors.New(
+	errVolumeRestoreNeedsTo = precondition.New("volume restore requires --to <path>")
+	errAmbiguousVolume      = precondition.New(
 		"multiple volumes match filter; specify --volume",
 	)
-	errToOnStreamSnapshot = errors.New(
+	errToOnStreamSnapshot = precondition.New(
 		"stream snapshot restore uses --to-command, not --to",
 	)
-	errVolumeOnStreamSnapshot = errors.New(
+	errVolumeOnStreamSnapshot = precondition.New(
 		"--volume applies to volume snapshots only; stream snapshots use --to-command",
 	)
-	errStreamSnapshotNoPath = errors.New(
+	errStreamSnapshotNoPath = precondition.New(
 		"stream snapshot has no recorded path; cannot determine dump filename",
 	)
 )
 
 // Production-deps execution errors.
-var errContainerNotFound = errors.New("container not found")
+var errContainerNotFound = precondition.New("container not found")
 
 // kindStreamTag identifies a stream-kind snapshot via the kind=stream tag
 // emitted at backup time.

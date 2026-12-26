@@ -344,9 +344,9 @@ The log on stderr uses the same format. Text is colored on a terminal, unless
 | Code | Meaning |
 | --- | --- |
 | `0` | Everything succeeded |
-| `1` | Something the user can fix, such as a missing or invalid setting |
+| `1` | Something the user can fix: a wrong argument, an invalid config, a wrong password, or a repository that is locked or not initialized |
 | `2` | Some volumes failed, others succeeded |
-| `3` | Every volume failed, or an unexpected error |
+| `3` | Every volume failed, conba was interrupted, or an unexpected error |
 
 ### Restic version check
 

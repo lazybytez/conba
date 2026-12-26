@@ -1,14 +1,15 @@
 package report
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"strings"
+
+	"github.com/lazybytez/conba/internal/support/precondition"
 )
 
 // ErrInvalidMode indicates an output format that is not supported.
-var ErrInvalidMode = errors.New("invalid output format")
+var ErrInvalidMode = precondition.New("invalid output format")
 
 // Mode is the output rendering mode.
 type Mode string

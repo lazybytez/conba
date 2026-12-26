@@ -12,7 +12,7 @@ import (
 	"github.com/lazybytez/conba/internal/config"
 	"github.com/lazybytez/conba/internal/forget"
 	"github.com/lazybytez/conba/internal/report"
-	"github.com/lazybytez/conba/internal/restic"
+	"github.com/lazybytez/conba/internal/support/precondition"
 	"github.com/lazybytez/conba/internal/support/redact"
 	"github.com/spf13/cobra"
 )
@@ -74,7 +74,7 @@ func failureMode(cmd *cobra.Command) report.Mode {
 }
 
 // exitCode maps err to a process exit code: exitUsage for
-// config/precondition errors, exitPartialFail when a backup/forget cycle
+// problems the user has to fix, exitPartialFail when a backup/forget cycle
 // had at least one success alongside failures, and exitFatal for a total
 // failure, an interrupt by SIGINT or SIGTERM, or any unclassified error.
 func exitCode(err error) int {
@@ -90,7 +90,7 @@ func exitCode(err error) int {
 		return targetsExitCode(backupErr.Succeeded)
 	case errors.As(err, &forgetErr):
 		return targetsExitCode(forgetErr.Succeeded)
-	case isPreconditionError(err):
+	case precondition.Matches(err):
 		return exitUsage
 	default:
 		return exitFatal
@@ -103,26 +103,4 @@ func targetsExitCode(succeeded int) int {
 	}
 
 	return exitFatal
-}
-
-func isPreconditionError(err error) bool {
-	preconditions := []error{
-		errMissingConfig,
-		config.ErrMissingRepository,
-		config.ErrMissingPassword,
-		config.ErrInvalidLogLevel,
-		report.ErrInvalidMode,
-		config.ErrInvalidRuntimeType,
-		config.ErrInvalidFilterPattern,
-		restic.ErrRepoLocked,
-		restic.ErrRepoNotInitialized,
-	}
-
-	for _, sentinel := range preconditions {
-		if errors.Is(err, sentinel) {
-			return true
-		}
-	}
-
-	return false
 }

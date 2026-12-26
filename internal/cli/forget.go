@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
 	"os"
 
@@ -11,6 +10,7 @@ import (
 	"github.com/lazybytez/conba/internal/logging"
 	"github.com/lazybytez/conba/internal/report"
 	"github.com/lazybytez/conba/internal/restic"
+	"github.com/lazybytez/conba/internal/support/precondition"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"go.uber.org/zap"
@@ -19,7 +19,7 @@ import (
 // errEmptyGlobalRetention is returned when surgical forget mode is invoked
 // without any retention policy configured. Surgical mode bypasses
 // per-target labels, so a missing global policy leaves no policy to apply.
-var errEmptyGlobalRetention = errors.New(
+var errEmptyGlobalRetention = precondition.New(
 	"surgical forget requires a retention: block in config; none found",
 )
 

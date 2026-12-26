@@ -126,7 +126,7 @@ func TestHandleStatusError_NotInitialized(t *testing.T) {
 	var buf bytes.Buffer
 
 	err := cli.HandleStatusError(&buf, "/repo/path",
-		fmt.Errorf("Is there a repository at the following location?: %w", errStatusStub))
+		fmt.Errorf("snapshots: %w", restic.ErrRepoNotInitialized))
 	if err != nil {
 		t.Fatalf("want nil, got %v", err)
 	}
@@ -142,7 +142,7 @@ func TestHandleStatusError_Locked(t *testing.T) {
 	var buf bytes.Buffer
 
 	err := cli.HandleStatusError(&buf, "/repo/path",
-		fmt.Errorf("unable to create lock: %w", errStatusStub))
+		fmt.Errorf("snapshots: %w", restic.ErrRepoLocked))
 	if err != nil {
 		t.Fatalf("want nil, got %v", err)
 	}

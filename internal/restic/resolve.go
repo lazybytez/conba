@@ -1,20 +1,21 @@
 package restic
 
 import (
-	"errors"
 	"fmt"
 	"slices"
+
+	"github.com/lazybytez/conba/internal/support/precondition"
 )
 
 // Sentinel errors for snapshot resolution failures.
 var (
 	// ErrSnapshotNotFound indicates no snapshot in the supplied list matches
 	// the resolution criteria (required tags or explicit ID).
-	ErrSnapshotNotFound = errors.New("snapshot not found")
+	ErrSnapshotNotFound = precondition.New("snapshot not found")
 
 	// ErrSnapshotTagMismatch indicates an explicitly-requested snapshot ID
 	// exists but does not carry every required tag.
-	ErrSnapshotTagMismatch = errors.New("snapshot tag mismatch")
+	ErrSnapshotTagMismatch = precondition.New("snapshot tag mismatch")
 )
 
 // ResolveSnapshot picks a snapshot from the supplied list. When explicitID

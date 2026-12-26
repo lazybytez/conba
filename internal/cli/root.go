@@ -13,6 +13,7 @@ import (
 	"github.com/lazybytez/conba/internal/config"
 	"github.com/lazybytez/conba/internal/logging"
 	"github.com/lazybytez/conba/internal/report"
+	"github.com/lazybytez/conba/internal/support/precondition"
 	"github.com/spf13/cobra"
 )
 
@@ -88,9 +89,16 @@ func execute() (*cobra.Command, error) {
 	context.AfterFunc(ctx, stop)
 
 	cmd, err := NewRootCommand().ExecuteContextC(ctx)
-	if err != nil {
-		return cmd, fmt.Errorf("executing command: %w", err)
+	if err == nil {
+		return cmd, nil
 	}
 
-	return cmd, nil
+	err = fmt.Errorf("executing command: %w", err)
+
+	// Until the config is loaded, only the arguments and the config can be wrong.
+	if config.FromContext(cmd.Context()) == nil {
+		err = precondition.Mark(err)
+	}
+
+	return cmd, err
 }
