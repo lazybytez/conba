@@ -25,6 +25,7 @@ func makeTargetWithLabels(labels map[string]string) discovery.Target {
 			Source:      "/src/data",
 			Destination: "/data",
 			ReadOnly:    false,
+			Network:     "",
 		},
 	}
 }

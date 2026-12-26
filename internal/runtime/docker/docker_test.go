@@ -53,7 +53,7 @@ func TestMapMounts_Volume(t *testing.T) {
 		},
 	}
 
-	got := docker.MapMounts(mounts)
+	got := docker.MapMounts(mounts, nil)
 
 	if len(got) != 1 {
 		t.Fatalf("want 1 mount, got %d", len(got))
@@ -92,7 +92,7 @@ func TestMapMounts_Bind(t *testing.T) {
 		},
 	}
 
-	got := docker.MapMounts(mounts)
+	got := docker.MapMounts(mounts, nil)
 
 	if len(got) != 1 {
 		t.Fatalf("want 1 mount, got %d", len(got))
@@ -127,7 +127,7 @@ func TestMapMounts_ReadOnly(t *testing.T) {
 		},
 	}
 
-	got := docker.MapMounts(mounts)
+	got := docker.MapMounts(mounts, nil)
 
 	if len(got) != 1 {
 		t.Fatalf("want 1 mount, got %d", len(got))
@@ -158,7 +158,7 @@ func TestMapMounts_ReadWrite(t *testing.T) {
 		},
 	}
 
-	got := docker.MapMounts(mounts)
+	got := docker.MapMounts(mounts, nil)
 
 	if len(got) != 1 {
 		t.Fatalf("want 1 mount, got %d", len(got))
@@ -176,7 +176,7 @@ func TestMapMounts_ReadWrite(t *testing.T) {
 func TestMapMounts_Empty(t *testing.T) {
 	t.Parallel()
 
-	got := docker.MapMounts([]docker.MountPoint{})
+	got := docker.MapMounts([]docker.MountPoint{}, nil)
 
 	if len(got) != 0 {
 		t.Errorf("want 0 mounts, got %d", len(got))
@@ -221,7 +221,7 @@ func mixedMounts() []docker.MountPoint {
 func TestMapMounts_MixedCount(t *testing.T) {
 	t.Parallel()
 
-	got := docker.MapMounts(mixedMounts())
+	got := docker.MapMounts(mixedMounts(), nil)
 
 	if len(got) != 3 {
 		t.Fatalf("want 3 mounts, got %d", len(got))
@@ -231,7 +231,7 @@ func TestMapMounts_MixedCount(t *testing.T) {
 func TestMapMounts_MixedVolume(t *testing.T) {
 	t.Parallel()
 
-	got := docker.MapMounts(mixedMounts())
+	got := docker.MapMounts(mixedMounts(), nil)
 
 	if got[0].Name != "db-data" {
 		t.Errorf("want Name %q, got %q", "db-data", got[0].Name)
@@ -249,7 +249,7 @@ func TestMapMounts_MixedVolume(t *testing.T) {
 func TestMapMounts_MixedBind(t *testing.T) {
 	t.Parallel()
 
-	got := docker.MapMounts(mixedMounts())
+	got := docker.MapMounts(mixedMounts(), nil)
 
 	if got[1].Name != "/etc/config" {
 		t.Errorf("want Name %q (source), got %q", "/etc/config", got[1].Name)
@@ -267,7 +267,7 @@ func TestMapMounts_MixedBind(t *testing.T) {
 func TestMapMounts_MixedTmpfs(t *testing.T) {
 	t.Parallel()
 
-	got := docker.MapMounts(mixedMounts())
+	got := docker.MapMounts(mixedMounts(), nil)
 
 	if got[2].Type != "tmpfs" {
 		t.Errorf("want Type %q, got %q", "tmpfs", got[2].Type)

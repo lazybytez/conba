@@ -70,6 +70,7 @@ func TestPrintDryRun_SingleTarget(t *testing.T) {
 		Source:      "/var/lib/docker/volumes/data/_data",
 		Destination: "/data",
 		ReadOnly:    false,
+		Network:     "",
 	}
 
 	targets := []discovery.Target{
@@ -119,6 +120,7 @@ func TestPrintDryRun_MultipleTargets(t *testing.T) {
 				Source:      "/var/lib/docker/volumes/data/_data",
 				Destination: "/data",
 				ReadOnly:    false,
+				Network:     "",
 			},
 		},
 		{
@@ -129,6 +131,7 @@ func TestPrintDryRun_MultipleTargets(t *testing.T) {
 				Source:      "/var/lib/docker/volumes/pgdata/_data",
 				Destination: "/var/lib/postgresql/data",
 				ReadOnly:    false,
+				Network:     "",
 			},
 		},
 	}
@@ -188,6 +191,7 @@ func TestPrintPreBackupSummary_LabeledContainer(t *testing.T) {
 				Source:      "/var/lib/docker/volumes/pgdata/_data",
 				Destination: "/var/lib/postgresql/data",
 				ReadOnly:    false,
+				Network:     "",
 			},
 		},
 	}
@@ -219,6 +223,7 @@ func TestPrintPreBackupSummary_NoLabels(t *testing.T) {
 				Source:      "/var/lib/docker/volumes/data/_data",
 				Destination: "/data",
 				ReadOnly:    false,
+				Network:     "",
 			},
 		},
 	}
@@ -253,6 +258,7 @@ func TestPrintPreBackupSummary_DedupePerContainer(t *testing.T) {
 				Source:      "/var/lib/docker/volumes/pgdata/_data",
 				Destination: "/var/lib/postgresql/data",
 				ReadOnly:    false,
+				Network:     "",
 			},
 		},
 		{
@@ -263,6 +269,7 @@ func TestPrintPreBackupSummary_DedupePerContainer(t *testing.T) {
 				Source:      "/var/lib/docker/volumes/pgconfig/_data",
 				Destination: "/etc/postgresql",
 				ReadOnly:    false,
+				Network:     "",
 			},
 		},
 	}
@@ -300,6 +307,7 @@ func TestPrintPreBackupSummary_ResolvesFilenameOverride(t *testing.T) {
 				Source:      "/var/lib/docker/volumes/mysqldata/_data",
 				Destination: "/var/lib/mysql",
 				ReadOnly:    false,
+				Network:     "",
 			},
 		},
 	}
@@ -333,6 +341,7 @@ func TestPrintDryRunWithPreBackup_ReplaceModeReplacesVolumeLine(t *testing.T) {
 				Source:      "/var/lib/docker/volumes/pgdata/_data",
 				Destination: "/var/lib/postgresql/data",
 				ReadOnly:    false,
+				Network:     "",
 			},
 		},
 	}
@@ -393,6 +402,7 @@ func TestPrintDryRunWithPreBackup_DisabledIgnoresLabels(t *testing.T) {
 				Source:      "/var/lib/docker/volumes/pgdata/_data",
 				Destination: "/var/lib/postgresql/data",
 				ReadOnly:    false,
+				Network:     "",
 			},
 		},
 	}
@@ -439,6 +449,7 @@ func TestPrintDryRunWithPreBackup_AlongsideModeShowsBoth(t *testing.T) {
 				Source:      "/var/lib/docker/volumes/mysqldata/_data",
 				Destination: "/var/lib/mysql",
 				ReadOnly:    false,
+				Network:     "",
 			},
 		},
 	}
@@ -485,6 +496,7 @@ func TestPrintDryRunWithPreBackup_UnlabeledContainerUsesLegacyOutput(t *testing.
 				Source:      "/var/lib/docker/volumes/data/_data",
 				Destination: "/data",
 				ReadOnly:    false,
+				Network:     "",
 			},
 		},
 	}
@@ -537,6 +549,7 @@ func TestPrintDryRunWithPreBackup_RunLineEmittedOncePerContainer(t *testing.T) {
 				Source:      "/var/lib/docker/volumes/pgdata/_data",
 				Destination: "/var/lib/postgresql/data",
 				ReadOnly:    false,
+				Network:     "",
 			},
 		},
 		{
@@ -547,6 +560,7 @@ func TestPrintDryRunWithPreBackup_RunLineEmittedOncePerContainer(t *testing.T) {
 				Source:      "/var/lib/docker/volumes/pgconfig/_data",
 				Destination: "/etc/postgresql",
 				ReadOnly:    false,
+				Network:     "",
 			},
 		},
 	}
@@ -590,6 +604,7 @@ func TestPrintPreBackupSummary_SkipsInvalidMode(t *testing.T) {
 				Source:      "/var/lib/docker/volumes/pgdata/_data",
 				Destination: "/var/lib/postgresql/data",
 				ReadOnly:    false,
+				Network:     "",
 			},
 		},
 	}

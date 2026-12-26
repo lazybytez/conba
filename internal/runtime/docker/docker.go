@@ -43,6 +43,11 @@ func (c *Client) ListContainers(ctx context.Context) ([]runtime.ContainerInfo, e
 		return nil, fmt.Errorf("list docker containers: %w", err)
 	}
 
+	networks, err := c.networkVolumes(ctx, containers.Items)
+	if err != nil {
+		return nil, err
+	}
+
 	infos := make([]runtime.ContainerInfo, 0, len(containers.Items))
 
 	for _, ctr := range containers.Items {
@@ -50,7 +55,7 @@ func (c *Client) ListContainers(ctx context.Context) ([]runtime.ContainerInfo, e
 			ID:     ctr.ID,
 			Name:   containerName(ctr.Names),
 			Labels: ctr.Labels,
-			Mounts: mapMounts(ctr.Mounts),
+			Mounts: mapMounts(ctr.Mounts, networks),
 		}
 
 		infos = append(infos, info)
@@ -80,7 +85,7 @@ func containerName(names []string) string {
 }
 
 // mapMounts converts Docker mount points to runtime.MountInfo values.
-func mapMounts(mounts []container.MountPoint) []runtime.MountInfo {
+func mapMounts(mounts []container.MountPoint, networks map[string]string) []runtime.MountInfo {
 	infos := make([]runtime.MountInfo, 0, len(mounts))
 
 	for _, mount := range mounts {
@@ -95,6 +100,7 @@ func mapMounts(mounts []container.MountPoint) []runtime.MountInfo {
 			Source:      mount.Source,
 			Destination: mount.Destination,
 			ReadOnly:    !mount.RW,
+			Network:     networks[mount.Name],
 		})
 	}
 

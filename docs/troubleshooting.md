@@ -27,6 +27,8 @@ Look for the message in the output. `--dry-run`, `conba inspect` and the log lev
 | --- | --- |
 | A container is missing | Run `conba inspect`. It gives the reason. Stopped containers are not found. |
 | `source unreadable` | conba cannot open the volume. In a container, [mount the source](container-labels.md#bind-mounts). As a binary, run it as root. |
+| `on network storage` | conba only backs up [volumes on the host](several-hosts.md#volumes-on-network-storage). |
+| `list docker volumes` | A proxy for the Docker socket does not allow the list of volumes. |
 | `exec command exited non-zero` | The dump command failed. The message ends with what it printed. |
 | `invalid pre-backup mode` | `conba.pre-backup.mode` is `replace` or `alongside`. |
 | The dump command does not run | Set `pre_backup_commands.enabled: true`. |

@@ -76,6 +76,7 @@ func makeForgetTarget(name, mountName string, labels map[string]string) discover
 			Source:      "/src/" + name,
 			Destination: "/" + mountName,
 			ReadOnly:    false,
+			Network:     "",
 		},
 	}
 }
