@@ -24,7 +24,7 @@ func TestSnapshots_WithBackup(t *testing.T) {
 	dataDir := t.TempDir()
 	createTestFile(t, dataDir, "testfile.txt", "hello world")
 
-	err = client.Backup(ctx, dataDir, []string{"snap-test"})
+	_, err = client.Backup(ctx, dataDir, []string{"snap-test"})
 	if err != nil {
 		t.Fatalf("backup failed: %v", err)
 	}

@@ -21,7 +21,7 @@ func TestDump_Success(t *testing.T) {
 	}
 
 	// Create a known snapshot by feeding fixed bytes to restic's stdin.
-	err = client.BackupFromStdin(
+	_, err = client.BackupFromStdin(
 		ctx,
 		"payload.txt",
 		[]string{"dump-test"},

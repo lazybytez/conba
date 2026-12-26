@@ -6,7 +6,10 @@ import (
 	"time"
 )
 
-const jsonFlag = "--json"
+const (
+	jsonFlag  = "--json"
+	quietFlag = "--quiet"
+)
 
 // BuildLockArgs returns the global options that make restic wait up to timeout
 // for the lock of another process. They precede the command.
@@ -32,7 +35,7 @@ func BuildCatConfigArgs() []string {
 // BuildBackupArgs returns the argument slice for backing up the given path
 // with optional tags.
 func BuildBackupArgs(path string, tags []string) []string {
-	args := []string{"backup", jsonFlag}
+	args := []string{"backup", quietFlag, jsonFlag}
 	args = appendTags(args, tags)
 
 	return append(args, "--", path)
@@ -46,7 +49,7 @@ func BuildBackupArgs(path string, tags []string) []string {
 // the restic subprocess stdin.
 func BuildBackupFromStdinArgs(filename string, tags []string) []string {
 	args := []string{
-		"backup",
+		"backup", quietFlag, jsonFlag,
 		"--stdin",
 		"--stdin-filename=" + filename,
 	}
@@ -109,7 +112,7 @@ func BuildRestoreArgs(snapshotID string, targetPath string, dryRun bool) []strin
 // snapshotID to stdout. The filename is the path inside the snapshot to dump.
 // --quiet keeps restic from writing its own messages into the dump.
 func BuildDumpArgs(snapshotID string, filename string) []string {
-	return []string{"dump", "--quiet", snapshotID, filename}
+	return []string{"dump", quietFlag, snapshotID, filename}
 }
 
 // BuildUnlockArgs returns the argument slice for unlocking a restic repository.
