@@ -6,12 +6,13 @@ import (
 	"os"
 
 	"github.com/lazybytez/conba/internal/cli"
+	"github.com/lazybytez/conba/internal/support/redact"
 )
 
 func main() {
 	err := cli.Execute()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		fmt.Fprintf(os.Stderr, "error: %s\n", redact.Credentials(err.Error()))
 		os.Exit(1)
 	}
 }
