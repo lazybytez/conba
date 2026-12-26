@@ -30,6 +30,15 @@ takes longer than 10 minutes, and spread the start times with `RandomizedDelaySe
 The slow part is freeing the space. With many hosts, let each run `conba run --no-forget` and
 then `conba forget --no-prune`, and let only one of them run `conba forget`.
 
+## Volumes on network storage
+
+A volume on NFS or SMB, or from a volume plugin, can be used by several hosts, and each of
+them would back it up. conba skips these volumes and shows a warning. Back them up where the
+storage is. A [dump](databases.md) of a database works no matter where its volume is.
+
+Bind mounts are always backed up, because Docker does not know what is behind their path.
+Leave them out with a [label](container-labels.md#bind-mounts) where that is not wanted.
+
 ## See all hosts
 
 ```console

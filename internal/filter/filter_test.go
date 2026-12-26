@@ -35,6 +35,7 @@ func makeTarget(
 			Source:      "",
 			Destination: mountDest,
 			ReadOnly:    false,
+			Network:     "",
 		},
 	}
 }
@@ -545,6 +546,7 @@ func makeTargetsWithLabels(
 				Source:      "",
 				Destination: mount.dest,
 				ReadOnly:    false,
+				Network:     "",
 			},
 		})
 	}

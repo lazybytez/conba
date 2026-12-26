@@ -30,8 +30,8 @@ Only the latest release is supported with security updates.
   executed. Keep the file owned by the user that runs conba and writable only by them.
 - conba reads `-c <path>`, `$HOME/.config/conba/conba.yaml` or `/etc/conba/conba.yaml`.
 - Access to the Docker socket is equivalent to root access on the host. Consider a
-  socket proxy that only allows what conba needs: the ping, version, container list
-  and exec endpoints. Set its address as `runtime.docker.host`.
+  socket proxy that only allows what conba needs: the ping, version, container list,
+  volume list and exec endpoints. Set its address as `runtime.docker.host`.
 
 ## Scope
 

@@ -2,11 +2,13 @@ package cli_test
 
 import (
 	"bytes"
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/lazybytez/conba/internal/cli"
 	"github.com/lazybytez/conba/internal/discovery"
+	"github.com/lazybytez/conba/internal/filter"
 	"github.com/lazybytez/conba/internal/report"
 	"github.com/lazybytez/conba/internal/runtime"
 )
@@ -22,7 +24,7 @@ func invalidLabelTarget() discovery.Target {
 		},
 		Mount: runtime.MountInfo{
 			Type: runtime.MountTypeVolume, Name: "data", Source: "/src",
-			Destination: "/data", ReadOnly: false,
+			Destination: "/data", ReadOnly: false, Network: "",
 		},
 	}
 }
@@ -69,5 +71,43 @@ func TestDryRun_InvalidLabelsAreIgnoredWhileTurnedOff(t *testing.T) {
 
 	if !strings.Contains(text.String(), "1 volume(s) would be backed up.") {
 		t.Errorf("volume is missing:\n%s", text.String())
+	}
+}
+
+func TestNetworkVolumes_AreShownAsSkipped(t *testing.T) {
+	t.Parallel()
+
+	target := invalidLabelTarget()
+	target.Container.Labels = nil
+	target.Mount.Network = "nfs"
+	targets := []discovery.Target{target}
+	result := filter.Result{Included: targets, Excluded: nil}
+
+	var plan, inspect, events bytes.Buffer
+
+	stream := report.NewStream(&events, true)
+	reporter := report.New(report.ModeJSON, stream, stream)
+
+	err := errors.Join(
+		cli.PrintDryRun(&plan, targets, testHost1, true),
+		cli.PrintResultWithFeatureFlag(&inspect, result, true),
+	)
+	if err != nil {
+		t.Fatalf("print: %v", err)
+	}
+
+	cli.EmitDryRun(reporter, targets, true)
+	cli.EmitInspect(reporter, result)
+
+	for want, output := range map[string]string{
+		"would skip: db/data: on network storage (nfs)": plan.String(),
+		"0 volume(s) would be backed up.":               plan.String(),
+		"skipped: on network storage (nfs)":             inspect.String(),
+		`"action":"skip"`:                               events.String(),
+		`"excluded":1`:                                  events.String(),
+	} {
+		if !strings.Contains(output, want) {
+			t.Errorf("output misses %q:\n%s", want, output)
+		}
 	}
 }

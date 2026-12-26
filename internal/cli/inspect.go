@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/lazybytez/conba/internal/config"
 	"github.com/lazybytez/conba/internal/discovery"
@@ -59,7 +60,28 @@ func runInspect(cmd *cobra.Command, _ []string) error {
 
 // emitInspect emits one inspect.target event per included and excluded
 // target plus an inspect.summary, for json output.
+// excludeSkipped moves the volumes that a backup skips to the excluded ones.
+func excludeSkipped(result filter.Result) filter.Result {
+	moved := filter.Result{Included: nil, Excluded: slices.Clone(result.Excluded)}
+
+	for _, target := range result.Included {
+		reason := target.Mount.SkipReason()
+		if reason == "" {
+			moved.Included = append(moved.Included, target)
+		} else {
+			moved.Excluded = append(
+				moved.Excluded,
+				filter.Exclusion{Target: target, Reason: reason},
+			)
+		}
+	}
+
+	return moved
+}
+
 func emitInspect(reporter report.Reporter, result filter.Result) {
+	result = excludeSkipped(result)
+
 	for _, target := range result.Included {
 		reporter.Emit(report.Event{
 			Level: report.LevelInfo,
@@ -170,10 +192,16 @@ func printIncluded(
 		}
 
 		for _, target := range group {
-			_, err = fmt.Fprintf(out, "  %s  %s → %s\n",
+			skipped := ""
+			if reason := target.Mount.SkipReason(); reason != "" {
+				skipped = "\n    skipped: " + reason
+			}
+
+			_, err = fmt.Fprintf(out, "  %s  %s → %s%s\n",
 				target.Mount.Type,
 				target.Mount.Name,
-				target.Mount.Destination)
+				target.Mount.Destination,
+				skipped)
 			if err != nil {
 				return fmt.Errorf("writing output: %w", err)
 			}
