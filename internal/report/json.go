@@ -8,22 +8,18 @@ import (
 	"github.com/lazybytez/conba/internal/support/redact"
 )
 
-// coreJSONKeys is the number of always-present keys (time, level, event)
+// coreJSONKeys is the number of common keys (time, level, event, message)
 // pre-sized into each record map alongside the event's own fields.
-const coreJSONKeys = 3
+const coreJSONKeys = 4
 
 type jsonReporter struct {
-	encoder *json.Encoder
-	out     io.Writer
-	now     func() time.Time
+	out         io.Writer
+	diagnostics io.Writer
+	now         func() time.Time
 }
 
-func newJSONReporter(out io.Writer) *jsonReporter {
-	return &jsonReporter{
-		encoder: json.NewEncoder(out),
-		out:     out,
-		now:     time.Now,
-	}
+func newJSONReporter(out, diagnostics io.Writer) *jsonReporter {
+	return &jsonReporter{out: out, diagnostics: diagnostics, now: time.Now}
 }
 
 func (r *jsonReporter) Mode() Mode { return ModeJSON }
@@ -32,7 +28,13 @@ func (r *jsonReporter) Out() io.Writer { return r.out }
 
 func (r *jsonReporter) Colorize(_ Style, text string) string { return text }
 
-func (r *jsonReporter) Emit(event Event) {
+func (r *jsonReporter) Emit(event Event) { r.write(r.out, event) }
+
+func (r *jsonReporter) Warn(name, message string, fields ...Field) {
+	r.write(r.diagnostics, newWarning(name, message, fields))
+}
+
+func (r *jsonReporter) write(out io.Writer, event Event) {
 	level := event.Level
 	if level == "" {
 		level = LevelInfo
@@ -43,14 +45,18 @@ func (r *jsonReporter) Emit(event Event) {
 	record["level"] = string(level)
 	record["event"] = event.Name
 
+	if event.Message != "" {
+		record["message"] = redact.Credentials(event.Message)
+	}
+
 	for _, field := range event.Fields {
 		record[field.Key] = maskValue(field.Value)
 	}
 
-	// Best-effort: stdout write/encode failures are not actionable
+	// Best-effort: write and encode failures are not actionable
 	// mid-command, and the exit code still reflects the operation outcome.
 	//nolint:errchkjson // record holds only command-supplied JSON-safe values.
-	_ = r.encoder.Encode(record)
+	_ = json.NewEncoder(out).Encode(record)
 }
 
 // maskValue masks URL credentials in string values.

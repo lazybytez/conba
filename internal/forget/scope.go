@@ -88,17 +88,10 @@ func warnEmptyLabel(target discovery.Target, reporter report.Reporter) {
 		return
 	}
 
-	reporter.Emit(report.Event{
-		Level: report.LevelWarn,
-		Style: report.StyleWarning,
-		Name:  "forget.label_ignored",
-		Message: fmt.Sprintf(
-			"%s: retention label %q keeps nothing, using the global policy",
-			target.Container.Name, raw,
-		),
-		Fields: []report.Field{
-			report.F("container", target.Container.Name),
-			report.F("label", raw),
-		},
-	})
+	reporter.Warn("forget.label_ignored",
+		fmt.Sprintf("%s: retention label %q keeps nothing, using the global policy",
+			target.Container.Name, raw),
+		report.F("container", target.Container.Name),
+		report.F("label", raw),
+	)
 }

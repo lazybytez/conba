@@ -8,8 +8,10 @@ import "io"
 // need aligned text tables or richly typed JSON rows can branch on Mode and
 // write through Out, using Colorize for any color.
 type Reporter interface {
-	// Emit renders one event.
+	// Emit renders one event as part of the results.
 	Emit(event Event)
+	// Warn renders a warning that is not a result. It goes to the diagnostics.
+	Warn(name, message string, fields ...Field)
 	// Mode reports the active render mode.
 	Mode() Mode
 	// Out returns the destination writer, for table rendering in text mode.
@@ -19,16 +21,17 @@ type Reporter interface {
 	Colorize(style Style, text string) string
 }
 
-// New builds a Reporter for the given mode writing to out. Color applies
-// only in text mode and only when color is true.
+// New builds a Reporter for the given mode. Results go to out and warnings to
+// diagnostics, so that scripts can read one without the other. Color applies
+// only in text mode.
 //
 //nolint:ireturn // factory returns the Reporter abstraction by design.
-func New(mode Mode, out io.Writer, color bool) Reporter {
+func New(mode Mode, out, diagnostics Stream) Reporter {
 	if mode == ModeJSON {
-		return newJSONReporter(out)
+		return newJSONReporter(out.Writer, diagnostics.Writer)
 	}
 
-	return newTextReporter(out, color)
+	return newTextReporter(out, diagnostics)
 }
 
 // Nop returns a reporter that discards all output. It is the zero-value
@@ -36,5 +39,7 @@ func New(mode Mode, out io.Writer, color bool) Reporter {
 //
 //nolint:ireturn // returns the Reporter abstraction by design.
 func Nop() Reporter {
-	return newTextReporter(io.Discard, false)
+	discard := Stream{Writer: io.Discard, Color: false}
+
+	return newTextReporter(discard, discard)
 }

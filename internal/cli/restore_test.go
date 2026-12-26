@@ -638,7 +638,11 @@ func TestRestoreCore_StreamMode_FlagWinsOverLabel(t *testing.T) {
 		AllHosts:         false,
 		DryRun:           true,
 		PreBackupEnabled: true,
-		Reporter:         report.New(report.ModeText, &buf, false),
+		Reporter: report.New(
+			report.ModeText,
+			report.NewStream(&buf, true),
+			report.NewStream(&buf, true),
+		),
 	}
 
 	err := cli.RunRestoreCore(context.Background(), opts, deps)
@@ -691,7 +695,11 @@ func TestRestoreCore_StreamMode_LabelUsedWhenFeatureEnabled(t *testing.T) {
 		AllHosts:         false,
 		DryRun:           true,
 		PreBackupEnabled: true,
-		Reporter:         report.New(report.ModeText, &buf, false),
+		Reporter: report.New(
+			report.ModeText,
+			report.NewStream(&buf, true),
+			report.NewStream(&buf, true),
+		),
 	}
 
 	err := cli.RunRestoreCore(context.Background(), opts, deps)

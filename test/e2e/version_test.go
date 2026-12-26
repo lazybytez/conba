@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -44,13 +45,16 @@ func TestVersion_ProbesConfiguredResticBinary(t *testing.T) {
 	requireStdoutContains(t, result, fmt.Sprintf(
 		"restic: not found at %q", missingResticBinary,
 	))
-	requireStdoutContains(t, result, fmt.Sprintf(
-		"WARNING: restic was not found (probed %q)", missingResticBinary,
-	))
+
+	warning := fmt.Sprintf("WARNING: restic was not found (probed %q)", missingResticBinary)
+	if !strings.Contains(result.Stderr, warning) || strings.Contains(result.Stdout, "WARNING") {
+		t.Errorf("stdout = %q, stderr = %q, want %q only on stderr",
+			result.Stdout, result.Stderr, warning)
+	}
 
 	jsonResult := runConba(t, cfg, "version", "--output", "json")
 	requireSuccess(t, jsonResult, "conba version --output json")
-	requireEvent(t, jsonResult.Stdout, "restic.not_found")
+	requireEvent(t, jsonResult.Stderr, "restic.not_found")
 
 	event := requireEvent(t, jsonResult.Stdout, "version")
 	if event["restic_binary"] != missingResticBinary {
@@ -95,5 +99,5 @@ func TestVersion_WarnsAboutInvalidConfig(t *testing.T) {
 	result := runConba(t, cfg, "version", "--output", "json")
 	requireSuccess(t, result, "conba version --output json")
 	requireEvent(t, result.Stdout, "version")
-	requireEvent(t, result.Stdout, "config.invalid")
+	requireEvent(t, result.Stderr, "config.invalid")
 }

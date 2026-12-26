@@ -182,3 +182,29 @@ func TestOutput_FormatSelection(t *testing.T) {
 		}
 	}
 }
+
+// TestOutput_JSONLogSharesKeysWithEvents asserts a log collector can read the
+// time, level and message of log lines and events the same way.
+func TestOutput_JSONLogSharesKeysWithEvents(t *testing.T) {
+	dir := t.TempDir()
+	writeConfig(t, dir, configOpts{ResticRepoPath: filepath.Join(dir, "repo")})
+
+	env := append(os.Environ(), "CONBA_LOGGING_LEVEL=debug")
+	cfg := runConfig{Dir: dir, Stdin: nil, Env: env}
+
+	result := runConba(t, cfg, "init", "-o", "json")
+	requireSuccess(t, result, "conba init -o json")
+
+	lines := append(decodeEvents(t, result.Stdout), decodeEvents(t, result.Stderr)...)
+	if len(lines) < 2 {
+		t.Fatalf("want an event and a log line, got %v", lines)
+	}
+
+	for _, line := range lines {
+		for _, key := range []string{"time", "level", "message"} {
+			if value, ok := line[key].(string); !ok || value == "" {
+				t.Errorf("%v has no %s", line, key)
+			}
+		}
+	}
+}

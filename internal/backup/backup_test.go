@@ -21,7 +21,7 @@ import (
 //
 //nolint:ireturn // test helper returns the Reporter abstraction by design.
 func textReporter(buf *bytes.Buffer) report.Reporter {
-	return report.New(report.ModeText, buf, false)
+	return report.New(report.ModeText, report.NewStream(buf, true), report.NewStream(buf, true))
 }
 
 // noopExecer satisfies runtime.CommandExecer for Run tests that exercise the

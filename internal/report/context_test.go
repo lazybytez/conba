@@ -27,7 +27,11 @@ func TestFromContext_EmptyReturnsUsableNop(t *testing.T) {
 func TestWithReporter_RoundTrip(t *testing.T) {
 	t.Parallel()
 
-	want := report.New(report.ModeJSON, &bytes.Buffer{}, false)
+	want := report.New(
+		report.ModeJSON,
+		report.NewStream(&bytes.Buffer{}, true),
+		report.NewStream(&bytes.Buffer{}, true),
+	)
 	ctx := report.WithReporter(context.Background(), want)
 
 	if got := report.FromContext(ctx); got != want {

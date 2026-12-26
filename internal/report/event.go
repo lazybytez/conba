@@ -51,3 +51,9 @@ type Event struct {
 	Message string
 	Fields  []Field
 }
+
+func newWarning(name, message string, fields []Field) Event {
+	return Event{
+		Level: LevelWarn, Style: StyleWarning, Name: name, Message: message, Fields: fields,
+	}
+}
