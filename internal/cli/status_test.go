@@ -226,3 +226,37 @@ func TestPrintStatus_LatestIsByTime(t *testing.T) {
 		t.Errorf("status does not show the newest snapshot: %q", buf.String())
 	}
 }
+
+func hostSnapshot(host string, day int, tags ...string) restic.Snapshot {
+	return restic.Snapshot{
+		ID: "id", ShortID: "id", Time: time.Date(2026, 4, day, 12, 0, 0, 0, time.UTC),
+		Paths: nil, Tags: tags, Hostname: host,
+	}
+}
+
+func TestPrintStatus_ListsHosts(t *testing.T) {
+	t.Parallel()
+
+	var buf bytes.Buffer
+
+	err := cli.PrintStatus(&buf, "/repo", []restic.Snapshot{
+		hostSnapshot("web2", 3),
+		hostSnapshot("random-container-id", 9, "hostname=web1"),
+		hostSnapshot("web1", 8),
+	}, restic.RepoStats{TotalSize: 0, TotalFileCount: 0})
+	if err != nil {
+		t.Fatalf("PrintStatus() error = %v", err)
+	}
+
+	_, table, found := strings.Cut(buf.String(), "\n\n")
+	if !found {
+		t.Fatalf("no host table in %q", buf.String())
+	}
+
+	want := "HOST  SNAPSHOTS  LATEST\n" +
+		"web1  2          2026-04-09 12:00:00 UTC\n" +
+		"web2  1          2026-04-03 12:00:00 UTC\n"
+	if table != want {
+		t.Errorf("host table = %q, want %q", table, want)
+	}
+}
