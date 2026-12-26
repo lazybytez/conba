@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -38,11 +39,18 @@ const probeWaitDelay = time.Second
 func DetectVersion(ctx context.Context, binary string) (string, error) {
 	cmd := exec.CommandContext(ctx, binary, "version")
 	cmd.Env = []string{}
+
+	return readVersion(cmd)
+}
+
+// readVersion runs cmd, a call of restic's version command, and returns the
+// version it prints.
+func readVersion(cmd *exec.Cmd) (string, error) {
 	cmd.WaitDelay = probeWaitDelay
 
 	out, err := cmd.Output()
 	if err != nil {
-		return "", fmt.Errorf("running %q version: %w", binary, err)
+		return "", fmt.Errorf("running %q version: %w", cmd.Path, err)
 	}
 
 	version := parseResticVersion(string(out))
@@ -92,30 +100,43 @@ func plausibleVersionToken(token string) bool {
 // false when either version cannot be parsed, in which case the caller must
 // not assert (in)compatibility.
 func VersionsCompatible(a, b string) (bool, bool) {
-	majorMinorA, okA := majorMinor(a)
-	majorMinorB, okB := majorMinor(b)
+	versionA, okA := majorMinor(a)
+	versionB, okB := majorMinor(b)
 
 	if !okA || !okB {
 		return false, false
 	}
 
-	return majorMinorA == majorMinorB, true
+	return versionA == versionB, true
 }
 
-// majorMinor returns the "major.minor" prefix of a dotted version string and
-// whether both components parsed as integers. "0.18.1" -> "0.18", true.
-func majorMinor(version string) (string, bool) {
-	parts := strings.SplitN(version, ".", majorMinorParts+1)
+// IsTooOld reports whether version is below MinimumVersion. It is false for a
+// version that cannot be parsed.
+func IsTooOld(version string) bool {
+	installed, installedOK := majorMinor(version)
+	minimum, minimumOK := majorMinor(MinimumVersion)
+
+	return installedOK && minimumOK && slices.Compare(installed[:], minimum[:]) < 0
+}
+
+// majorMinor returns the major and minor component of a dotted version string
+// and whether both parsed as integers. "0.18.1" -> {0, 18}, true.
+func majorMinor(version string) ([majorMinorParts]int, bool) {
+	var result [majorMinorParts]int
+
+	parts := strings.Split(version, ".")
 	if len(parts) < majorMinorParts {
-		return "", false
+		return result, false
 	}
 
-	for _, part := range parts[:majorMinorParts] {
-		_, err := strconv.Atoi(part)
+	for index := range result {
+		value, err := strconv.Atoi(parts[index])
 		if err != nil {
-			return "", false
+			return result, false
 		}
+
+		result[index] = value
 	}
 
-	return parts[0] + "." + parts[1], true
+	return result, true
 }

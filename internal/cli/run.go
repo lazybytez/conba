@@ -169,7 +169,7 @@ func buildRunRequest(cmd *cobra.Command) (*runRequest, error) {
 
 	flags := readRunFlags(cmd.Flags())
 
-	client, err := restic.New(cfg.Restic, logger)
+	client, err := restic.Open(cmd.Context(), cfg.Restic, logger)
 	if err != nil {
 		return nil, fmt.Errorf("create restic client: %w", err)
 	}

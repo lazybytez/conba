@@ -53,6 +53,11 @@ func TestCommandFailure_Classification(t *testing.T) {
 			restic.ErrRepoLocked,
 		},
 		{
+			"unknown repository format", 1,
+			"Fatal: config cannot be loaded: unsupported repository version",
+			restic.ErrRepoFormatUnsupported,
+		},
+		{
 			"wrong password, old restic", 1,
 			"Fatal: wrong password or no key found", restic.ErrWrongPassword,
 		},
