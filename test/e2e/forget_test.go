@@ -109,6 +109,7 @@ func TestForget_DryRun_NoChange(t *testing.T) {
 
 	requireStdoutContains(t, dryResult, "(dry-run)")
 	requireStdoutContains(t, dryResult, "would succeed")
+	requireStdoutContains(t, dryResult, "Would forget 1 of 2 snapshots of ")
 
 	afterSnaps := resticSnapshots(t, repoPath)
 

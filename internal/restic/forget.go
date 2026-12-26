@@ -1,8 +1,14 @@
 package restic
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
+
+	"go.uber.org/zap"
 )
 
 // ForgetOptions controls non-policy aspects of a forget call.
@@ -20,13 +26,18 @@ func (c *Client) Forget(
 	tags []string,
 	policy ForgetPolicy,
 	opts ForgetOptions,
-) error {
-	_, err := c.run(ctx, BuildForgetArgs(tags, policy, opts))
+) (ForgetSummary, error) {
+	output, err := c.run(ctx, BuildForgetArgs(tags, policy, opts))
 	if err != nil {
-		return fmt.Errorf("restic forget: %w", err)
+		return ForgetSummary{}, fmt.Errorf("restic forget: %w", err)
 	}
 
-	return nil
+	summary, err := parseForgetSummary(output)
+	if err != nil {
+		c.logger.Warn("forget summary is unreadable", zap.Error(err))
+	}
+
+	return summary, nil
 }
 
 // Prune removes data that no snapshot references anymore from the repository.
@@ -37,4 +48,26 @@ func (c *Client) Prune(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+// parseForgetSummary reads the first JSON value in output. With --prune, text
+// follows it. Without a matching snapshot, output can be empty.
+func parseForgetSummary(output []byte) (ForgetSummary, error) {
+	var groups []struct {
+		Keep   []json.RawMessage `json:"keep"`
+		Remove []json.RawMessage `json:"remove"`
+	}
+
+	err := json.NewDecoder(bytes.NewReader(output)).Decode(&groups)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return ForgetSummary{}, fmt.Errorf("parse forget summary: %w", err)
+	}
+
+	var summary ForgetSummary
+	for _, group := range groups {
+		summary.Kept += len(group.Keep)
+		summary.Removed += len(group.Remove)
+	}
+
+	return summary, nil
 }
