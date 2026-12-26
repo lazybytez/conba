@@ -169,6 +169,7 @@ func TestPrintSnapshots_Single(t *testing.T) {
 	snapshots := []restic.Snapshot{
 		{
 			ID:       "abc123",
+			ShortID:  "abc123",
 			Time:     time.Date(2026, 4, 12, 14, 30, 0, 0, time.UTC),
 			Paths:    []string{"/data"},
 			Tags:     []string{"container=app", "volume=data", "hostname=h1"},
@@ -218,6 +219,7 @@ func TestPrintSnapshots_Multiple(t *testing.T) {
 	snapshots := []restic.Snapshot{
 		{
 			ID:       "abc123",
+			ShortID:  "abc123",
 			Time:     time.Date(2026, 4, 12, 14, 30, 0, 0, time.UTC),
 			Paths:    []string{"/data"},
 			Tags:     []string{"container=app", "volume=data", "hostname=h1"},
@@ -225,6 +227,7 @@ func TestPrintSnapshots_Multiple(t *testing.T) {
 		},
 		{
 			ID:       "def456",
+			ShortID:  "def456",
 			Time:     time.Date(2026, 4, 12, 15, 0, 0, 0, time.UTC),
 			Paths:    []string{"/db"},
 			Tags:     []string{"container=db", "volume=pgdata", "hostname=h2"},

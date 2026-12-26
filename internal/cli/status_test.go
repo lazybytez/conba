@@ -42,6 +42,7 @@ func TestPrintStatus_Ready(t *testing.T) {
 	snapshots := []restic.Snapshot{
 		{
 			ID:       "abc123",
+			ShortID:  "abc123",
 			Time:     time.Date(2026, 4, 10, 12, 0, 0, 0, time.UTC),
 			Paths:    []string{"/data"},
 			Tags:     []string{"daily"},

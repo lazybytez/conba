@@ -17,13 +17,16 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// rootFlags holds the flags shared by all commands.
+type rootFlags struct {
+	config  string
+	output  string
+	noColor bool
+}
+
 // NewRootCommand creates the root conba command with all subcommands registered.
 func NewRootCommand() *cobra.Command {
-	var (
-		cfgFile      string
-		outputFormat string
-		noColor      bool
-	)
+	var flags rootFlags
 
 	cmd := &cobra.Command{
 		Use:   "conba",
@@ -33,36 +36,14 @@ func NewRootCommand() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
-			cfg, err := config.Load(cfgFile)
-			if err != nil {
-				return fmt.Errorf("load config: %w", err)
-			}
-
-			mode, err := report.ParseMode(cmp.Or(outputFormat, cfg.Output.Format))
-			if err != nil {
-				return fmt.Errorf("parse --output: %w", err)
-			}
-
-			color := !noColor && mode == report.ModeText && report.ColorEnabled(os.Stdout)
-
-			logger, err := logging.New(cfg.Logging.Level, mode == report.ModeJSON, color)
-			if err != nil {
-				return fmt.Errorf("init logger: %w", err)
-			}
-
-			ctx := config.WithConfig(cmd.Context(), cfg)
-			ctx = logging.WithLogger(ctx, logger)
-			ctx = report.WithReporter(ctx, report.New(mode, cmd.OutOrStdout(), color))
-			cmd.SetContext(ctx)
-
-			return nil
+			return prepare(cmd, flags)
 		},
 	}
 
-	cmd.PersistentFlags().StringVarP(&cfgFile, "config", "c", "", "path to config file")
-	cmd.PersistentFlags().StringVarP(&outputFormat, "output", "o", "",
+	cmd.PersistentFlags().StringVarP(&flags.config, "config", "c", "", "path to config file")
+	cmd.PersistentFlags().StringVarP(&flags.output, "output", "o", "",
 		"output format: text or json (default: output.format from the config, or text)")
-	cmd.PersistentFlags().BoolVar(&noColor, "no-color", false, "disable colored output")
+	cmd.PersistentFlags().BoolVar(&flags.noColor, "no-color", false, "disable colored output")
 	cmd.AddCommand(NewVersionCommand())
 	cmd.AddCommand(NewInitCommand())
 	cmd.AddCommand(NewInspectCommand())
@@ -77,6 +58,39 @@ func NewRootCommand() *cobra.Command {
 	cmd.AddCommand(NewVerifyCommand())
 
 	return cmd
+}
+
+// prepare loads the config and puts it, the logger and the reporter into the
+// context of cmd.
+func prepare(cmd *cobra.Command, flags rootFlags) error {
+	err := cmd.ValidateRequiredFlags()
+	if err != nil {
+		return fmt.Errorf("check flags: %w", err)
+	}
+
+	cfg, err := config.Load(flags.config)
+	if err != nil {
+		return fmt.Errorf("load config: %w", err)
+	}
+
+	mode, err := report.ParseMode(cmp.Or(flags.output, cfg.Output.Format))
+	if err != nil {
+		return fmt.Errorf("parse --output: %w", err)
+	}
+
+	color := !flags.noColor && mode == report.ModeText && report.ColorEnabled(os.Stdout)
+
+	logger, err := logging.New(cfg.Logging.Level, mode == report.ModeJSON, color)
+	if err != nil {
+		return fmt.Errorf("init logger: %w", err)
+	}
+
+	ctx := config.WithConfig(cmd.Context(), cfg)
+	ctx = logging.WithLogger(ctx, logger)
+	ctx = report.WithReporter(ctx, report.New(mode, cmd.OutOrStdout(), color))
+	cmd.SetContext(ctx)
+
+	return nil
 }
 
 // execute builds the root command, runs it and returns the command that ran.

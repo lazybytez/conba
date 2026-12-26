@@ -450,3 +450,29 @@ func stopContainer(t *testing.T, name string) {
 
 	runDocker(t, "stop", name)
 }
+
+// TestRestore_VolumeMode_BySnapshotID asserts the ID printed by conba snapshots
+// and the full ID both select a snapshot, without naming the volume.
+func TestRestore_VolumeMode_BySnapshotID(t *testing.T) {
+	cfg, containerName, _ := volumeRestoreSetup(t)
+
+	full := resticSnapshots(t, filepath.Join(cfg.Dir, "repo"))[0].ID
+
+	listed := requireEvent(t, runConba(t, cfg, "snapshots", "-o", "json").Stdout, "snapshot")
+	if listed["id"] != full || listed["short_id"] != full[:8] {
+		t.Errorf("snapshot event = %v, want the ID %s in full and short", listed, full)
+	}
+
+	for _, snapshot := range []string{full, full[:8]} {
+		target := t.TempDir()
+
+		result := runConba(t, cfg,
+			"restore", "--container", containerName, "--snapshot", snapshot, "--to", target)
+		requireSuccess(t, result, "conba restore --snapshot "+snapshot)
+
+		entries, err := os.ReadDir(target)
+		if err != nil || len(entries) == 0 {
+			t.Errorf("nothing restored for %s: %v", snapshot, err)
+		}
+	}
+}
