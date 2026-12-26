@@ -217,7 +217,7 @@ func RunStream(
 
 // runStreamPipe wires dumpFn -> io.Pipe -> runtime.Exec(stdin) and collects
 // errors from both phases, returning a wrapped error that names the
-// failing phase.
+// phase that failed first.
 func runStreamPipe(
 	ctx context.Context,
 	opts Options,
@@ -231,20 +231,21 @@ func runStreamPipe(
 
 	go func() {
 		dumpErr := dumpFn(ctx, opts.SnapshotID, opts.Filename, pipeWriter)
-		// Closing the writer end with the error (or nil) propagates EOF
-		// or the dump failure to the reader side, allowing the runtime
-		// exec to observe end-of-stream.
-		_ = pipeWriter.CloseWithError(dumpErr)
+		// The result has to be in the channel before the exec can end because
+		// of it, see dumpFailedFirst.
 		dumpErrCh <- dumpErr
+
+		_ = pipeWriter.CloseWithError(dumpErr)
 	}()
 
 	execErr := runtime.Exec(ctx, opts.Container, cmd, pipeReader)
-	// Drain the pipe reader so the dump goroutine is not blocked on a
-	// full pipe buffer when Exec returns early on its own error.
+	dumpFailedFirst := execErr == nil || len(dumpErrCh) > 0
+
+	// Without a reader a dump that still writes would block forever.
 	_ = pipeReader.Close()
 
 	dumpErr := <-dumpErrCh
-	if dumpErr != nil {
+	if dumpErr != nil && dumpFailedFirst {
 		return fmt.Errorf("dump phase: %w", dumpErr)
 	}
 

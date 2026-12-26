@@ -1,92 +1,12 @@
 package docker_test
 
 import (
-	"bytes"
 	"errors"
 	"strings"
 	"testing"
 
 	"github.com/lazybytez/conba/internal/runtime/docker"
 )
-
-// TestTailWriter_KeepsLastBytesUnderCap proves a write smaller than the cap is
-// retained in full.
-func TestTailWriter_KeepsLastBytesUnderCap(t *testing.T) {
-	t.Parallel()
-
-	writer := docker.NewTailWriter(16)
-
-	gotN, err := writer.Write([]byte("hello"))
-	if err != nil {
-		t.Fatalf("Write returned error: %v", err)
-	}
-
-	if gotN != 5 {
-		t.Errorf("want n 5, got %d", gotN)
-	}
-
-	if got := string(writer.Bytes()); got != "hello" {
-		t.Errorf("want %q, got %q", "hello", got)
-	}
-}
-
-// TestTailWriter_TruncatesToCap proves input larger than the cap keeps only the
-// last N bytes and never grows the buffer beyond the cap.
-func TestTailWriter_TruncatesToCap(t *testing.T) {
-	t.Parallel()
-
-	const limit = 4
-
-	writer := docker.NewTailWriter(limit)
-
-	input := bytes.Repeat([]byte("a"), 1000)
-	input = append(input, []byte("WXYZ")...)
-
-	gotN, err := writer.Write(input)
-	if err != nil {
-		t.Fatalf("Write returned error: %v", err)
-	}
-
-	if gotN != len(input) {
-		t.Errorf("want reported n %d (full input length), got %d", len(input), gotN)
-	}
-
-	got := writer.Bytes()
-	if len(got) != limit {
-		t.Fatalf("want buffer length %d (bounded), got %d", limit, len(got))
-	}
-
-	if string(got) != "WXYZ" {
-		t.Errorf("want last %d bytes %q, got %q", limit, "WXYZ", string(got))
-	}
-}
-
-// TestTailWriter_MultipleWritesStayBounded proves the buffer stays at the cap
-// across many appends, retaining the most recent bytes.
-func TestTailWriter_MultipleWritesStayBounded(t *testing.T) {
-	t.Parallel()
-
-	const limit = 3
-
-	writer := docker.NewTailWriter(limit)
-
-	for i := range 100 {
-		_, err := writer.Write([]byte{byte('0' + i%10)})
-		if err != nil {
-			t.Fatalf("Write returned error: %v", err)
-		}
-	}
-
-	got := writer.Bytes()
-	if len(got) != limit {
-		t.Fatalf("want bounded length %d, got %d", limit, len(got))
-	}
-
-	// Last three written bytes for i = 97, 98, 99 are '7', '8', '9'.
-	if string(got) != "789" {
-		t.Errorf("want %q, got %q", "789", string(got))
-	}
-}
 
 // TestExecExitError_ZeroIsNil proves exit code 0 yields a nil error.
 func TestExecExitError_ZeroIsNil(t *testing.T) {

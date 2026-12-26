@@ -612,3 +612,38 @@ func contains(haystack, needle string) bool {
 
 	return false
 }
+
+var errCommandExited = errors.New("command exited with code 2")
+
+// TestRunStream_CommandFailureIsTheCause asserts the command's error is
+// reported when the dump only fails because the command stopped reading.
+func TestRunStream_CommandFailureIsTheCause(t *testing.T) {
+	t.Parallel()
+
+	dump := func(_ context.Context, _, _ string, out io.Writer) error {
+		_, err := out.Write([]byte("data"))
+
+		return err //nolint:wrapcheck // the test passes the pipe error on as it is
+	}
+	runtime := &failingRuntime{err: errCommandExited}
+
+	err := restore.RunStream(context.Background(), restore.Options{
+		SnapshotID: "abc", Filename: "dump.sql", Container: "db", TargetPath: "",
+		Command: "load", DryRun: false, Force: false,
+		Reporter: report.New(report.ModeText, io.Discard, false),
+	}, dump, runtime)
+	if !errors.Is(err, errCommandExited) {
+		t.Errorf("RunStream() error = %v, want %v", err, errCommandExited)
+	}
+}
+
+// failingRuntime fails every command without reading its stdin.
+type failingRuntime struct{ err error }
+
+func (r *failingRuntime) ContainerRunning(context.Context, string) (bool, error) {
+	return true, nil
+}
+
+func (r *failingRuntime) Exec(context.Context, string, []string, io.Reader) error {
+	return r.err
+}

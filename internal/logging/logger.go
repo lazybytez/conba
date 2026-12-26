@@ -22,6 +22,7 @@ func New(level string, jsonFormat, color bool) (*zap.Logger, error) {
 
 	if jsonFormat {
 		zapCfg = zap.NewProductionConfig()
+		zapCfg.Sampling = nil
 	} else {
 		zapCfg = zap.NewDevelopmentConfig()
 		zapCfg.DisableStacktrace = true

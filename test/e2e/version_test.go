@@ -79,3 +79,21 @@ func writeResticBinaryConfig(t *testing.T, dir, binary string) {
 
 	verifyConfigLoads(t, path)
 }
+
+// TestVersion_WarnsAboutInvalidConfig asserts version still works with a broken
+// config but says that it was not used.
+func TestVersion_WarnsAboutInvalidConfig(t *testing.T) {
+	dir := t.TempDir()
+
+	err := os.WriteFile(filepath.Join(dir, conbaConfigFilename), []byte("logging: [\n"), 0o600)
+	if err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+
+	cfg := runConfig{Dir: dir, Stdin: nil, Env: nil}
+
+	result := runConba(t, cfg, "version", "--output", "json")
+	requireSuccess(t, result, "conba version --output json")
+	requireEvent(t, result.Stdout, "version")
+	requireEvent(t, result.Stdout, "config.invalid")
+}

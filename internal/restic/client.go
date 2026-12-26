@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/lazybytez/conba/internal/config"
+	"github.com/lazybytez/conba/internal/support/tail"
 	"go.uber.org/zap"
 )
 
@@ -64,62 +65,46 @@ func (c *Client) run(ctx context.Context, args []string) ([]byte, error) {
 // classified as ErrResticFailed, with restic's stderr logged and included in
 // the error.
 func (c *Client) runWithStdin(ctx context.Context, args []string, stdin io.Reader) ([]byte, error) {
-	cmd := c.command(ctx, args)
-	cmd.Stdin = stdin
+	var stdout bytes.Buffer
 
-	out, err := cmd.Output()
+	err := c.execute(ctx, args, stdin, &stdout)
 	if err != nil {
-		exitErr, ok := errors.AsType[*exec.ExitError](err)
-		if ok {
-			stderr := sanitizeStderr(exitErr.Stderr)
-			c.logger.Warn("restic stderr",
-				zap.String("stderr", stderr),
-				zap.String("command", args[0]),
-			)
-
-			return nil, &commandError{
-				command: args[0], exitCode: exitErr.ExitCode(), stderr: stderr,
-			}
-		}
-
-		return nil, fmt.Errorf("executing restic %s: %w", args[0], err)
+		return nil, err
 	}
 
-	c.logger.Debug("restic command completed", zap.String("command", args[0]))
-
-	return out, nil
+	return stdout.Bytes(), nil
 }
 
-// runStreaming invokes restic with the given args and streams stdout
-// directly into the supplied writer. Stderr is buffered and surfaced
-// in the same format as run when the subprocess exits non-zero.
+// runStreaming executes restic with the given argv and streams its stdout
+// directly into the supplied writer.
 func (c *Client) runStreaming(ctx context.Context, args []string, stdout io.Writer) error {
+	return c.execute(ctx, args, nil, stdout)
+}
+
+func (c *Client) execute(
+	ctx context.Context, args []string, stdin io.Reader, stdout io.Writer,
+) error {
+	stderr := tail.NewBuffer(maxStderrCapture)
+
 	cmd := c.command(ctx, args)
+	cmd.Stdin = stdin
 	cmd.Stdout = stdout
-
-	var stderr bytes.Buffer
-
-	cmd.Stderr = &stderr
+	cmd.Stderr = stderr
 
 	err := cmd.Run()
-	if err != nil {
-		exitErr, ok := errors.AsType[*exec.ExitError](err)
-		if ok {
-			sanitized := sanitizeStderr(stderr.Bytes())
-			c.logger.Warn("restic stderr",
-				zap.String("stderr", sanitized),
-				zap.String("command", args[0]),
-			)
+	if err == nil {
+		c.logger.Debug("restic command completed", zap.String("command", args[0]))
 
-			return &commandError{
-				command: args[0], exitCode: exitErr.ExitCode(), stderr: sanitized,
-			}
-		}
+		return nil
+	}
 
+	exitErr, ok := errors.AsType[*exec.ExitError](err)
+	if !ok {
 		return fmt.Errorf("executing restic %s: %w", args[0], err)
 	}
 
-	c.logger.Debug("restic command completed", zap.String("command", args[0]))
+	text := sanitizeStderr(stderr.Bytes(), stderr.Truncated())
+	c.logger.Warn("restic stderr", zap.String("stderr", text), zap.String("command", args[0]))
 
-	return nil
+	return &commandError{command: args[0], exitCode: exitErr.ExitCode(), stderr: text}
 }
