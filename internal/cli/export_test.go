@@ -20,6 +20,7 @@ func PrintResult(out io.Writer, result filter.Result) error {
 var (
 	ShortID                    = shortID
 	PrintResultWithFeatureFlag = printResultWithFeatureFlag
+	EmitInspect                = emitInspect
 	PrintExcluded              = printExcluded
 
 	PrintStatus         = printStatus

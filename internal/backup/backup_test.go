@@ -81,6 +81,7 @@ func makeTarget(name, source, mountName string) discovery.Target {
 			Source:      source,
 			Destination: "/" + mountName,
 			ReadOnly:    false,
+			Network:     "",
 		},
 	}
 }

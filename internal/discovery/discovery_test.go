@@ -39,6 +39,7 @@ func TestDiscover_ExpandsMounts(t *testing.T) {
 						Source:      "",
 						Destination: "/data",
 						ReadOnly:    false,
+						Network:     "",
 					},
 					{
 						Type:        runtime.MountTypeVolume,
@@ -46,6 +47,7 @@ func TestDiscover_ExpandsMounts(t *testing.T) {
 						Source:      "",
 						Destination: "/logs",
 						ReadOnly:    false,
+						Network:     "",
 					},
 				},
 			},
@@ -87,6 +89,7 @@ func TestDiscover_SkipsTmpfs(t *testing.T) {
 						Source:      "",
 						Destination: "/data",
 						ReadOnly:    false,
+						Network:     "",
 					},
 					{
 						Type:        runtime.MountTypeTmpfs,
@@ -94,6 +97,7 @@ func TestDiscover_SkipsTmpfs(t *testing.T) {
 						Source:      "",
 						Destination: "/tmp",
 						ReadOnly:    false,
+						Network:     "",
 					},
 				},
 			},
@@ -131,6 +135,7 @@ func TestDiscover_IncludesBindMounts(t *testing.T) {
 						Source:      "",
 						Destination: "/etc/app",
 						ReadOnly:    false,
+						Network:     "",
 					},
 				},
 			},
@@ -200,6 +205,7 @@ func TestGroupByContainer_KeepsDiscoveryOrder(t *testing.T) {
 				Source:      "",
 				Destination: "",
 				ReadOnly:    false,
+				Network:     "",
 			},
 		}
 	}

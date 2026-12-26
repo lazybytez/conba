@@ -555,6 +555,7 @@ func resolveStreamCommand(
 			Source:      "",
 			Destination: "",
 			ReadOnly:    false,
+			Network:     "",
 		},
 	}
 

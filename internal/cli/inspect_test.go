@@ -79,6 +79,7 @@ func newMountInfo(mountType, name, destination string) runtime.MountInfo {
 		Source:      "",
 		Destination: destination,
 		ReadOnly:    false,
+		Network:     "",
 	}
 }
 
