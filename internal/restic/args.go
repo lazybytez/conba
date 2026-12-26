@@ -15,10 +15,10 @@ func BuildInitArgs() []string {
 // BuildBackupArgs returns the argument slice for backing up the given path
 // with optional tags.
 func BuildBackupArgs(path string, tags []string) []string {
-	args := []string{"backup", path, jsonFlag}
+	args := []string{"backup", jsonFlag}
 	args = appendTags(args, tags)
 
-	return args
+	return append(args, "--", path)
 }
 
 // BuildBackupFromStdinArgs returns the argument slice for backing up data
