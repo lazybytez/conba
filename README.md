@@ -439,9 +439,10 @@ conba is released under the [MIT License](LICENSE). It is an independent project
 affiliated with restic.
 
 The container image also contains [restic](https://github.com/restic/restic), which is released
-under the BSD 2-Clause License, and packages of Alpine Linux. The licenses of all included
-software are in `/usr/share/licenses` in the image and in `THIRD_PARTY_LICENSES.txt` in the
-release archives.
+under the BSD 2-Clause License, and packages of Alpine Linux. The licenses are in
+`/usr/share/licenses` in the image and in `licenses` in the release archives. `apk list -I` shows
+the license of each Alpine package. Their sources are in
+[aports](https://gitlab.alpinelinux.org/alpine/aports).
 
 <!-- Badges -->
 

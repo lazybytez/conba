@@ -8,5 +8,5 @@ tasks:
         vars:
           CURRENT_TAG: '{{.IMAGE_TAG}}'
           IMAGE_ARCHS: '{{ARCH}}'
-          ARGS: release --snapshot --clean --skip=validate,archive
+          ARGS: release --snapshot --clean --skip=validate,archive,sbom
       - '{{.DOCKER_EXECUTABLE}} tag {{.IMAGE_NAME}}:{{.IMAGE_TAG}}-{{ARCH}} {{.IMAGE_NAME}}:{{.IMAGE_TAG}}'

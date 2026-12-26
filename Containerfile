@@ -2,13 +2,28 @@
 FROM docker.io/restic/restic:0.20.0 AS restic
 
 # The restic image does not contain the licenses of restic and its libraries.
+# go-licenses does not recognize two of them. The build tags are those of the
+# restic image.
 FROM --platform=$BUILDPLATFORM docker.io/library/golang:1.27 AS restic-licenses
 
-COPY --link devops/licenses/go.sh /go.sh
-COPY --from=restic --link /usr/bin/restic /restic
+ARG go_licenses_version
+RUN go install github.com/google/go-licenses/v2@${go_licenses_version}
 
 ARG restic_version
-RUN sh /go.sh /restic /licenses/restic.txt "github.com/restic/restic@v${restic_version}"
+ARG TARGETARCH
+ADD https://github.com/restic/restic.git#v${restic_version} /restic
+WORKDIR /restic
+RUN export CGO_ENABLED=0 GOARCH=${TARGETARCH} GOFLAGS=-tags=selfupdate,disable_grpc_modules && \
+    go-licenses save ./cmd/restic --save_path=/licenses \
+        --ignore github.com/Backblaze/blazer --ignore github.com/anacrolix/fuse && \
+    for module in github.com/Backblaze/blazer github.com/anacrolix/fuse; do \
+        install -D -m 644 "$(go list -m -f '{{.Dir}}' $module)/LICENSE" /licenses/$module/LICENSE || exit 1; \
+    done && \
+    install -D -m 644 "$(go env GOROOT)/LICENSE" /licenses/go/LICENSE
+
+FROM docker.io/library/alpine:3.25 AS license-texts
+
+RUN apk add --no-cache spdx-licenses-text
 
 # Stage 0b: Source the pinned Docker CLI binary (and the compose plugin)
 FROM docker.io/library/docker:29.10.2-cli AS docker-cli
@@ -33,29 +48,26 @@ RUN go install gotest.tools/gotestsum@${gotestsum_version} && \
 # Stage 2: Minimal runtime image. GoReleaser builds it and adds the conba binary.
 # Runs as root: conba needs access to the Docker socket (root:docker 660)
 # and /var/lib/docker/volumes (root-owned) to snapshot container volumes.
-FROM docker.io/library/alpine:3.25 AS packages
+FROM docker.io/library/alpine:3.25 AS base
 
 RUN apk add --no-cache tini && \
     rm -rf /var/cache/apk/* /tmp/*
 
-FROM packages AS alpine-licenses
-
-COPY --link devops/licenses/alpine.sh /alpine.sh
-RUN sh /alpine.sh /licenses/alpine.txt
-
-FROM packages AS base
-
 ARG TARGETPLATFORM
-ARG TARGETARCH
 
 WORKDIR /app
 
 COPY --link --chmod=755 ${TARGETPLATFORM}/conba ./conba
 COPY --from=restic --link --chmod=755 /usr/bin/restic /usr/local/bin/restic
-COPY --link LICENSE /usr/share/licenses/conba/LICENSE
-COPY --link dist/licenses/${TARGETARCH}.txt /usr/share/licenses/third-party/conba.txt
-COPY --from=restic-licenses --link /licenses/ /usr/share/licenses/third-party/
-COPY --from=alpine-licenses --link /licenses/ /usr/share/licenses/third-party/
+COPY --link licenses /usr/share/licenses/conba
+COPY --from=restic-licenses --link /licenses /usr/share/licenses/restic
+COPY --link devops/licenses /usr/share/licenses/alpine
+COPY --from=license-texts --link \
+    /usr/share/spdx/text/Apache-2.0.txt \
+    /usr/share/spdx/text/GPL-2.0-only.txt \
+    /usr/share/spdx/text/MPL-2.0.txt \
+    /usr/share/spdx/text/Zlib.txt \
+    /usr/share/licenses/alpine/
 
 LABEL org.opencontainers.image.title="conba"
 LABEL org.opencontainers.image.description="A simple restic-based container volume backup tool"

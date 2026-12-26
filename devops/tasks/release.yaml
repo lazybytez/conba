@@ -10,6 +10,7 @@ tasks:
         -v /var/run/docker.sock:/var/run/docker.sock
         {{.DOCKER_ARGS}}
         -e GITHUB_TOKEN
+        -e GO_LICENSES_VERSION={{.GO_LICENSES_VERSION}}
         -e GORELEASER_CURRENT_TAG={{.CURRENT_TAG}}
         -e IMAGE_ARCHS="{{.IMAGE_ARCHS}}"
         -e IMAGE_NAME={{.IMAGE_NAME}}
@@ -38,7 +39,7 @@ tasks:
         vars:
           CURRENT_TAG: edge
           DOCKER_ARGS: -v "{{.HOME}}/.docker:/tmp/.docker"
-          ARGS: release --clean --skip=validate,archive
+          ARGS: release --clean --skip=validate,archive,sbom
 
   publish:
     desc: Publish the images and the GitHub release of the current tag (used by CI)

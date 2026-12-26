@@ -71,5 +71,6 @@ binaries for Linux. GoReleaser builds everything. `task release:snapshot` does t
 publishing, and `task docker:build` only builds the image for your platform.
 
 The image and the archives contain the licenses of all included software. The build collects
-them and fails when a Go module has none. Before you add a dependency, check that its license
-allows the use in an MIT project.
+them with `go-licenses` and fails when the license of a Go module is unknown or not allowed.
+
+Released images and archives also come with an SBOM, a list of all components for scanners.

@@ -2,6 +2,11 @@ version: 2
 
 project_name: conba
 
+before:
+  hooks:
+    - go run github.com/google/go-licenses/v2@{{ .Env.GO_LICENSES_VERSION }} save ./cmd/conba --save_path=licenses --force
+    - sh -c 'install -D -m 644 "$(go env GOROOT)/LICENSE" licenses/go/LICENSE'
+
 builds:
   - main: ./cmd/conba
     binary: conba
@@ -18,9 +23,6 @@ builds:
       - -X github.com/lazybytez/conba/internal/build.CommitSHA={{ .ShortCommit }}
       - -X github.com/lazybytez/conba/internal/build.RecommendedResticVersion={{ .Env.RESTIC_VERSION }}
     mod_timestamp: "{{ .CommitTimestamp }}"
-    hooks:
-      post:
-        - sh devops/licenses/go.sh "{{ .Path }}" "dist/licenses/{{ .Arch }}.txt"
 
 archives:
   - formats: [tar.gz]
@@ -28,8 +30,10 @@ archives:
     files:
       - LICENSE
       - README.md
-      - src: "dist/licenses/{{ .Arch }}.txt"
-        dst: THIRD_PARTY_LICENSES.txt
+      - licenses/**/*
+
+sboms:
+  - artifacts: archive
 
 checksum:
   name_template: checksums.txt
@@ -47,10 +51,10 @@ dockers_v2:
       - '{{ if contains .Env.IMAGE_ARCHS "amd64" }}linux/amd64{{ end }}'
       - '{{ if contains .Env.IMAGE_ARCHS "arm64" }}linux/arm64{{ end }}'
     extra_files:
-      - LICENSE
       - devops/licenses
-      - dist/licenses
+      - licenses
     build_args:
+      go_licenses_version: "{{ .Env.GO_LICENSES_VERSION }}"
       restic_version: "{{ .Env.RESTIC_VERSION }}"
     labels:
       org.opencontainers.image.created: "{{ .Date }}"
