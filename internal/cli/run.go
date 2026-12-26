@@ -3,7 +3,6 @@ package cli
 import (
 	"errors"
 	"fmt"
-	"os"
 
 	"github.com/lazybytez/conba/internal/backup"
 	"github.com/lazybytez/conba/internal/config"
@@ -174,18 +173,13 @@ func buildRunRequest(cmd *cobra.Command) (*runRequest, error) {
 		return nil, fmt.Errorf("create restic client: %w", err)
 	}
 
-	hostname, err := os.Hostname()
-	if err != nil {
-		return nil, fmt.Errorf("get hostname: %w", err)
-	}
-
 	return &runRequest{
 		cmd:      cmd,
 		cfg:      cfg,
 		logger:   logger,
 		client:   client,
 		reporter: report.FromContext(ctx),
-		hostname: hostname,
+		hostname: cfg.Hostname,
 		flags:    flags,
 	}, nil
 }
@@ -251,10 +245,10 @@ func runBackupPhase(
 	emitPhaseHeader(req.reporter, "backup")
 
 	if req.flags.dryRun {
-		return runBackupDryRun(req.reporter, targets, req.cfg.PreBackupCommands.Enabled)
+		return runBackupDryRun(req.reporter, targets, req.cfg)
 	}
 
-	opts := buildBackupOptions(req.client, runtimeClient, req.cfg, req.hostname)
+	opts := buildBackupOptions(req.client, runtimeClient, req.cfg)
 
 	err := backup.Run(req.cmd.Context(), targets, opts, req.reporter)
 	if err != nil {
