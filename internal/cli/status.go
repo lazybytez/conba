@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/lazybytez/conba/internal/config"
 	"github.com/lazybytez/conba/internal/logging"
@@ -101,7 +102,11 @@ func latestSnapshotTime(snapshots []restic.Snapshot) string {
 		return "n/a"
 	}
 
-	return format.Time(snapshots[len(snapshots)-1].Time)
+	latest := slices.MaxFunc(snapshots, func(a, b restic.Snapshot) int {
+		return a.Time.Compare(b.Time)
+	})
+
+	return format.Time(latest.Time)
 }
 
 func handleStatusError(out io.Writer, repo string, err error) error {
@@ -144,18 +149,11 @@ func printStatus(
 	snapshots []restic.Snapshot,
 	stats restic.RepoStats,
 ) error {
-	latestTime := "n/a"
-
-	if len(snapshots) > 0 {
-		latest := snapshots[len(snapshots)-1]
-		latestTime = format.Time(latest.Time)
-	}
-
 	_, err := fmt.Fprintf(out,
 		"Repository: %s\nStatus:     ready\nSnapshots:  %d\nLatest:     %s\nTotal size: %s\n",
 		repo,
 		len(snapshots),
-		latestTime,
+		latestSnapshotTime(snapshots),
 		format.Bytes(stats.TotalSize),
 	)
 	if err != nil {

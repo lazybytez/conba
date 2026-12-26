@@ -349,7 +349,7 @@ func TestRun_EmptySourceSkipped(t *testing.T) {
 
 	output := buf.String()
 
-	if !strings.Contains(output, "Skipped app/data: no source path") {
+	if !strings.Contains(output, "WARNING: skipping app/data: no source path") {
 		t.Errorf("want skip message, got output:\n%s", output)
 	}
 
@@ -382,8 +382,8 @@ func TestRun_SourceUnreadableIsSkipped(t *testing.T) {
 
 	output := buf.String()
 
-	if !strings.Contains(output, "WARN: skipping") {
-		t.Errorf("want 'WARN: skipping' in output, got:\n%s", output)
+	if !strings.Contains(output, "WARNING: skipping") {
+		t.Errorf("want 'WARNING: skipping' in output, got:\n%s", output)
 	}
 
 	if !strings.Contains(output, "0 succeeded, 1 skipped, 0 failed") {
@@ -421,8 +421,8 @@ func TestRun_MixedSkipAndFail(t *testing.T) {
 
 	output := buf.String()
 
-	if !strings.Contains(output, "WARN: skipping") {
-		t.Errorf("want 'WARN: skipping' in output, got:\n%s", output)
+	if !strings.Contains(output, "WARNING: skipping") {
+		t.Errorf("want 'WARNING: skipping' in output, got:\n%s", output)
 	}
 
 	if !strings.Contains(output, "Failed") {
@@ -791,7 +791,7 @@ func TestRun_SkipMessageFormat(t *testing.T) {
 	var skipLine string
 
 	for line := range strings.SplitSeq(output, "\n") {
-		if strings.HasPrefix(line, "WARN: skipping ") {
+		if strings.HasPrefix(line, "WARNING: skipping ") {
 			skipLine = line
 
 			break
@@ -799,7 +799,7 @@ func TestRun_SkipMessageFormat(t *testing.T) {
 	}
 
 	if skipLine == "" {
-		t.Fatalf("want a line beginning with 'WARN: skipping ', got:\n%s", output)
+		t.Fatalf("want a line beginning with 'WARNING: skipping ', got:\n%s", output)
 	}
 
 	// makeTarget sets Mount.Destination = "/" + mountName.

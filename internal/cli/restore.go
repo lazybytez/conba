@@ -105,7 +105,9 @@ type RestoreCoreDeps interface {
 	ContainerRunning(ctx context.Context, name string) (bool, error)
 	// Exec runs cmd inside the named container with stdin attached, via the
 	// Docker SDK exec (the runtime CommandExecer).
-	Exec(ctx context.Context, name string, cmd []string, stdin io.Reader) error
+	Exec(
+		ctx context.Context, name string, cmd []string, stdin io.Reader, stdout io.Writer,
+	) error
 	// Hostname returns the host's name for use in the hostname=<host> tag.
 	Hostname() (string, error)
 	// LookupContainer returns metadata for the named container, including
@@ -320,6 +322,7 @@ func runVolumeRestore(
 		Command:    "",
 		DryRun:     opts.DryRun,
 		Force:      opts.Force,
+		Output:     nil,
 		Reporter:   opts.Reporter,
 	}
 
@@ -431,16 +434,17 @@ func runStreamRestore(
 		return fmt.Errorf("stream mode: %w", errStreamSnapshotNoPath)
 	}
 
-	filename := snap.Paths[0]
+	output := newCommandOutput(opts.Reporter.Mode())
 
 	runOpts := restore.Options{
 		SnapshotID: snap.ID,
-		Filename:   filename,
+		Filename:   snap.Paths[0],
 		Container:  opts.Container,
 		TargetPath: "",
 		Command:    command,
 		DryRun:     opts.DryRun,
 		Force:      false,
+		Output:     output,
 		Reporter:   opts.Reporter,
 	}
 
@@ -465,10 +469,41 @@ func runStreamRestore(
 			report.F("snapshot", snap.ID),
 			report.F("mode", "stream"),
 			report.F("container", opts.Container),
+			report.F("output_bytes", output.size),
 		},
 	})
 
 	return nil
+}
+
+// commandOutput counts the output of a restore command and passes it on to
+// forward, if set.
+type commandOutput struct {
+	forward io.Writer
+	size    int64
+}
+
+func newCommandOutput(mode report.Mode) *commandOutput {
+	if mode == report.ModeText {
+		return &commandOutput{forward: os.Stderr, size: 0}
+	}
+
+	return &commandOutput{forward: nil, size: 0}
+}
+
+func (o *commandOutput) Write(data []byte) (int, error) {
+	o.size += int64(len(data))
+
+	if o.forward == nil {
+		return len(data), nil
+	}
+
+	written, err := o.forward.Write(data)
+	if err != nil {
+		return written, fmt.Errorf("write command output: %w", err)
+	}
+
+	return written, nil
 }
 
 // resolveStreamCommand picks the command to pipe into the container.
@@ -634,12 +669,11 @@ func (p *productionRestoreDeps) ContainerRunning(ctx context.Context, name strin
 
 // Exec implements RestoreCoreDeps by running the in-container command
 // through the Docker SDK exec (the runtime CommandExecer), the same path
-// the backup pre-backup feature uses. The command's stdout is passed
-// through to the operator's terminal; a non-zero exit yields an error.
+// the backup pre-backup feature uses. A non-zero exit yields an error.
 func (p *productionRestoreDeps) Exec(
-	ctx context.Context, name string, cmd []string, stdin io.Reader,
+	ctx context.Context, name string, cmd []string, stdin io.Reader, stdout io.Writer,
 ) error {
-	err := p.runtime.Exec(ctx, name, cmd, stdin, os.Stdout)
+	err := p.runtime.Exec(ctx, name, cmd, stdin, stdout)
 	if err != nil {
 		return fmt.Errorf("container exec: %w", err)
 	}

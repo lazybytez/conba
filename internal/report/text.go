@@ -29,8 +29,13 @@ func (r *textReporter) Mode() Mode { return ModeText }
 func (r *textReporter) Out() io.Writer { return r.out }
 
 func (r *textReporter) Emit(event Event) {
+	message := redact.Credentials(event.Message)
+	if event.Level == LevelWarn {
+		message = "WARNING: " + message
+	}
+
 	// stdout write failures are not actionable mid-command.
-	_, _ = fmt.Fprintln(r.out, r.Colorize(event.Style, redact.Credentials(event.Message)))
+	_, _ = fmt.Fprintln(r.out, r.Colorize(event.Style, message))
 }
 
 func (r *textReporter) Colorize(style Style, text string) string {

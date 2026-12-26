@@ -476,3 +476,29 @@ func TestRestore_VolumeMode_BySnapshotID(t *testing.T) {
 		}
 	}
 }
+
+// TestRestore_StreamMode_CommandOutputStaysOffStdout asserts the output of the
+// restore command does not mix with conba's own output.
+func TestRestore_StreamMode_CommandOutputStaysOffStdout(t *testing.T) {
+	containerName := uniqueName(t, "conba-e2e-restore-output")
+	cfg, _ := streamRestoreSetup(t, containerName, nil)
+
+	args := []string{"restore", "--container", containerName, "--to-command", "cat"}
+
+	text := runConba(t, cfg, append([]string{"--output", "text"}, args...)...)
+	requireSuccess(t, text, "conba restore --output text")
+
+	if strings.Contains(text.Stdout, restoreStreamPayload) ||
+		!strings.Contains(text.Stderr, restoreStreamPayload) {
+		t.Errorf("command output: stdout %q, stderr %q", text.Stdout, text.Stderr)
+	}
+
+	jsonResult := runConba(t, cfg, append([]string{"--output", "json"}, args...)...)
+	requireSuccess(t, jsonResult, "conba restore --output json")
+
+	event := requireEvent(t, jsonResult.Stdout, "restore.done")
+	if size, ok := event["output_bytes"].(float64); !ok ||
+		size < float64(len(restoreStreamPayload)) {
+		t.Errorf("output_bytes = %v", event["output_bytes"])
+	}
+}

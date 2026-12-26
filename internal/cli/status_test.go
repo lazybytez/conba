@@ -193,3 +193,36 @@ func TestPrintLocked(t *testing.T) {
 		t.Error("output should contain 'conba unlock'")
 	}
 }
+
+func TestPrintStatus_LatestIsByTime(t *testing.T) {
+	t.Parallel()
+
+	newest := time.Date(2025, time.March, 1, 12, 0, 0, 0, time.UTC)
+	snapshots := []restic.Snapshot{
+		{ID: "b", ShortID: "b", Time: newest, Paths: nil, Tags: nil, Hostname: ""},
+		{
+			ID:       "a",
+			ShortID:  "a",
+			Time:     newest.AddDate(0, -1, 0),
+			Paths:    nil,
+			Tags:     nil,
+			Hostname: "",
+		},
+	}
+
+	var buf bytes.Buffer
+
+	err := cli.PrintStatus(
+		&buf,
+		"/repo",
+		snapshots,
+		restic.RepoStats{TotalSize: 0, TotalFileCount: 0},
+	)
+	if err != nil {
+		t.Fatalf("PrintStatus() error = %v", err)
+	}
+
+	if !strings.Contains(buf.String(), "2025-03-01") {
+		t.Errorf("status does not show the newest snapshot: %q", buf.String())
+	}
+}

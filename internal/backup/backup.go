@@ -324,7 +324,7 @@ func runTarget(
 			Style: report.StyleWarning,
 			Name:  eventTarget,
 			Message: fmt.Sprintf(
-				"Skipped %s/%s: no source path", target.Container.Name, target.Mount.Name,
+				"skipping %s/%s: no source path", target.Container.Name, target.Mount.Name,
 			),
 			Fields: []report.Field{
 				report.F("container", target.Container.Name),
@@ -372,7 +372,7 @@ func reportTargetError(
 			Style: report.StyleWarning,
 			Name:  eventTarget,
 			Message: fmt.Sprintf(
-				"WARN: skipping %s/%s: source unreadable (%v)",
+				"skipping %s/%s: source unreadable (%v)",
 				target.Container.Name, target.Mount.Destination, err,
 			),
 			Fields: []report.Field{

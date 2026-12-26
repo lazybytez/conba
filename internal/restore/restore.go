@@ -65,7 +65,9 @@ type ContainerRuntime interface {
 	// same CommandExecer contract the backup pre-backup feature uses. It
 	// blocks until the command exits and returns a non-nil error on a
 	// non-zero exit status.
-	Exec(ctx context.Context, name string, cmd []string, stdin io.Reader) error
+	Exec(
+		ctx context.Context, name string, cmd []string, stdin io.Reader, stdout io.Writer,
+	) error
 }
 
 // Options bundles the resolved inputs the orchestrator needs. The CLI
@@ -87,6 +89,8 @@ type Options struct {
 	DryRun bool
 	// Force overrides the non-empty destination guard. Volume mode only.
 	Force bool
+	// Output receives the stdout of the restore command. Nil discards it.
+	Output io.Writer
 	// Reporter receives progress events (human text or json).
 	Reporter report.Reporter
 }
@@ -238,7 +242,7 @@ func runStreamPipe(
 		_ = pipeWriter.CloseWithError(dumpErr)
 	}()
 
-	execErr := runtime.Exec(ctx, opts.Container, cmd, pipeReader)
+	execErr := runtime.Exec(ctx, opts.Container, cmd, pipeReader, opts.Output)
 	dumpFailedFirst := execErr == nil || len(dumpErrCh) > 0
 
 	// Without a reader a dump that still writes would block forever.
