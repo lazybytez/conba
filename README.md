@@ -329,6 +329,15 @@ conba snapshots -o json | jq -r 'select(.event == "snapshot") | .id'
 The log on stderr uses the same format. Text is colored on a terminal, unless
 `--no-color` is given or `NO_COLOR` is set.
 
+### Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | Everything succeeded |
+| `1` | Something the user can fix, such as a missing or invalid setting |
+| `2` | Some volumes failed, others succeeded |
+| `3` | Every volume failed, or an unexpected error |
+
 ## Development
 
 All build operations run inside Docker containers via [Task](https://taskfile.dev):

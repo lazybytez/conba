@@ -124,11 +124,10 @@ func TestNewRootCommand_PersistentPreRunE_IsSet(t *testing.T) {
 	}
 }
 
-func TestExecute_ReturnsNoError(t *testing.T) {
+func TestMain_ReturnsZero(t *testing.T) {
 	t.Parallel()
 
-	err := cli.Execute()
-	if err != nil {
-		t.Errorf("Execute() returned error: %v", err)
+	if code := cli.Main(); code != 0 {
+		t.Errorf("Main() = %d, want 0", code)
 	}
 }
