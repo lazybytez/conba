@@ -59,8 +59,8 @@ func runStatus(cmd *cobra.Command, _ []string) error {
 	if reporter.Mode() == report.ModeJSON {
 		emitRepoStatus(reporter, repository, "ok",
 			report.F("snapshots", len(snapshots)),
-			report.F("latest", latestSnapshotTime(snapshots)),
 			report.F("total_size", stats.TotalSize))
+		emitHosts(reporter, summarizeHosts(snapshots))
 
 		return nil
 	}
@@ -164,5 +164,5 @@ func printStatus(
 		return fmt.Errorf("writing output: %w", err)
 	}
 
-	return nil
+	return printHosts(out, summarizeHosts(snapshots))
 }
