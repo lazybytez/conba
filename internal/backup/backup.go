@@ -105,7 +105,7 @@ func Run(
 
 	totals := counts{succeeded: 0, skipped: 0, failed: 0}
 
-	for _, group := range groupByContainer(targets) {
+	for _, group := range discovery.GroupByContainer(targets) {
 		runGroup(ctx, group, opts, reporter, &totals)
 
 		if ctx.Err() != nil {
@@ -136,29 +136,6 @@ func Run(
 	}
 
 	return nil
-}
-
-// groupByContainer partitions targets into stable per-container groups,
-// preserving discovery order within and across groups.
-func groupByContainer(targets []discovery.Target) [][]discovery.Target {
-	var (
-		groups [][]discovery.Target
-		index  = map[string]int{}
-	)
-
-	for _, target := range targets {
-		key := target.Container.ID
-		if pos, ok := index[key]; ok {
-			groups[pos] = append(groups[pos], target)
-
-			continue
-		}
-
-		index[key] = len(groups)
-		groups = append(groups, []discovery.Target{target})
-	}
-
-	return groups
 }
 
 // runGroup processes one container's targets, branching on whether the
