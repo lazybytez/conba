@@ -38,15 +38,10 @@
     ],
     "packageRules": [
         {
-            "description": "Every FROM in the Containerfile takes its version from an annotated ARG",
+            "description": "Pin the images of the Containerfile to a digest",
             "matchManagers": ["dockerfile"],
             "matchFileNames": ["Containerfile"],
-            "enabled": false
-        },
-        {
-            "description": "The restic version is set in the Containerfile and the Taskfile",
-            "matchDepNames": ["docker.io/restic/restic"],
-            "groupName": "restic"
+            "pinDigests": true
         },
         {
             "description": "The Go image is set in the Containerfile and the Taskfile",

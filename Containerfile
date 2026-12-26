@@ -1,22 +1,36 @@
-# Global ARGs: single source of truth for base image versions
-# renovate: datasource=docker depName=docker.io/library/golang
-ARG go_version=1.27
-# renovate: datasource=docker depName=docker.io/library/alpine
-ARG alpine_version=3.25
-# renovate: datasource=docker depName=docker.io/restic/restic
-ARG restic_version=0.20.0
-# renovate: datasource=docker depName=docker.io/library/docker
-ARG docker_cli_version=29.10.2
-
 # Stage 0a: Source the pinned restic binary
-FROM docker.io/restic/restic:${restic_version} AS restic
+FROM docker.io/restic/restic:0.20.0 AS restic
+
+# The restic image does not contain the licenses of restic and its libraries.
+# go-licenses does not recognize two of them. The build tags are those of the
+# restic image.
+FROM --platform=$BUILDPLATFORM docker.io/library/golang:1.27 AS restic-licenses
+
+ARG go_licenses_version
+RUN go install github.com/google/go-licenses/v2@${go_licenses_version}
+
+ARG restic_version
+ARG TARGETARCH
+ADD https://github.com/restic/restic.git#v${restic_version} /restic
+WORKDIR /restic
+RUN export CGO_ENABLED=0 GOARCH=${TARGETARCH} GOFLAGS=-tags=selfupdate,disable_grpc_modules && \
+    go-licenses save ./cmd/restic --save_path=/licenses \
+        --ignore github.com/Backblaze/blazer --ignore github.com/anacrolix/fuse && \
+    for module in github.com/Backblaze/blazer github.com/anacrolix/fuse; do \
+        install -D -m 644 "$(go list -m -f '{{.Dir}}' $module)/LICENSE" /licenses/$module/LICENSE || exit 1; \
+    done && \
+    install -D -m 644 "$(go env GOROOT)/LICENSE" /licenses/go/LICENSE
+
+FROM docker.io/library/alpine:3.25 AS license-texts
+
+RUN apk add --no-cache spdx-licenses-text
 
 # Stage 0b: Source the pinned Docker CLI binary (and the compose plugin)
-FROM docker.io/library/docker:${docker_cli_version}-cli AS docker-cli
+FROM docker.io/library/docker:29.10.2-cli AS docker-cli
 
 # Stage 1: Test image. Debian-based for CGO (required by -race detector).
 # Runs as root: needs Docker socket + /var/lib/docker/volumes access.
-FROM docker.io/library/golang:${go_version} AS test
+FROM docker.io/library/golang:1.27 AS test
 
 # Copy restic + docker CLI + docker compose plugin from the pinned upstreams
 COPY --from=restic --link /usr/bin/restic /usr/bin/restic
@@ -31,35 +45,28 @@ RUN go install gotest.tools/gotestsum@${gotestsum_version} && \
     docker --version && \
     docker compose version
 
-# Stage 2: Build the conba binary
-FROM docker.io/library/golang:${go_version} AS builder
-
-ARG app_version=edge
-ARG build_commit_sha=unknown
-ARG restic_version
-
-WORKDIR /build
-
-COPY --link go.mod go.sum ./
-RUN go mod download && go mod verify
-
-COPY --link . .
-RUN CGO_ENABLED=0 go build -buildvcs=false \
-    -ldflags "-X github.com/lazybytez/conba/internal/build.Version=${app_version} -X github.com/lazybytez/conba/internal/build.CommitSHA=${build_commit_sha} -X github.com/lazybytez/conba/internal/build.RecommendedResticVersion=${restic_version}" \
-    -o /build/conba ./cmd/conba
-
-# Stage 3: Minimal runtime image
+# Stage 2: Minimal runtime image. GoReleaser builds it and adds the conba binary.
 # Runs as root: conba needs access to the Docker socket (root:docker 660)
 # and /var/lib/docker/volumes (root-owned) to snapshot container volumes.
-FROM docker.io/library/alpine:${alpine_version} AS base
+FROM docker.io/library/alpine:3.25 AS base
 
 RUN apk add --no-cache tini && \
     rm -rf /var/cache/apk/* /tmp/*
 
+ARG TARGETPLATFORM
+
 WORKDIR /app
 
-COPY --from=builder --link --chmod=755 /build/conba ./conba
+COPY --link --chmod=755 ${TARGETPLATFORM}/conba ./conba
 COPY --from=restic --link --chmod=755 /usr/bin/restic /usr/local/bin/restic
+COPY --link licenses /usr/share/licenses/conba
+COPY --from=restic-licenses --link /licenses /usr/share/licenses/restic
+COPY --from=license-texts --link \
+    /usr/share/spdx/text/Apache-2.0.txt \
+    /usr/share/spdx/text/GPL-2.0-only.txt \
+    /usr/share/spdx/text/MPL-2.0.txt \
+    /usr/share/spdx/text/Zlib.txt \
+    /usr/share/licenses/alpine/
 
 LABEL org.opencontainers.image.title="conba"
 LABEL org.opencontainers.image.description="A simple restic-based container volume backup tool"

@@ -2,12 +2,11 @@ version: "3"
 
 tasks:
   build:
-    desc: Build the container image
+    desc: Build the container image for the platform of the host
     cmds:
-      - >-
-        {{.DOCKER_EXECUTABLE}} build
-        -f Containerfile
-        --build-arg app_version={{.IMAGE_TAG}}
-        --build-arg build_commit_sha={{.COMMIT_SHA}}
-        --build-arg restic_version={{.RESTIC_VERSION}}
-        -t {{.IMAGE_NAME}}:{{.IMAGE_TAG}} .
+      - task: :release:goreleaser
+        vars:
+          CURRENT_TAG: '{{.IMAGE_TAG}}'
+          IMAGE_ARCHS: '{{ARCH}}'
+          ARGS: release --snapshot --clean --skip=validate,archive,sbom
+      - '{{.DOCKER_EXECUTABLE}} tag {{.IMAGE_NAME}}:{{.IMAGE_TAG}}-{{ARCH}} {{.IMAGE_NAME}}:{{.IMAGE_TAG}}'

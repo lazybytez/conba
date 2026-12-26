@@ -1,0 +1,69 @@
+version: 2
+
+project_name: conba
+
+before:
+  hooks:
+    - go run github.com/google/go-licenses/v2@{{ .Env.GO_LICENSES_VERSION }} save ./cmd/conba --save_path=licenses --force
+    - sh -c 'install -D -m 644 "$(go env GOROOT)/LICENSE" licenses/go/LICENSE'
+
+builds:
+  - main: ./cmd/conba
+    binary: conba
+    env:
+      - CGO_ENABLED=0
+    goos: [linux]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+      - -buildvcs=false
+    ldflags:
+      - -s -w
+      - -X github.com/lazybytez/conba/internal/build.Version={{ .Tag }}
+      - -X github.com/lazybytez/conba/internal/build.CommitSHA={{ .ShortCommit }}
+      - -X github.com/lazybytez/conba/internal/build.RecommendedResticVersion={{ .Env.RESTIC_VERSION }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+      - licenses/**/*
+
+sboms:
+  - artifacts: archive
+
+checksum:
+  name_template: checksums.txt
+
+dockers_v2:
+  - dockerfile: Containerfile
+    images:
+      - "{{ .Env.IMAGE_NAME }}"
+    # Empty tags are left out.
+    tags:
+      - "{{ .Tag }}"
+      - '{{ if not (or (eq .Tag "edge") .Prerelease) }}v{{ .Major }}.{{ .Minor }}{{ end }}'
+      - '{{ if not (or (eq .Tag "edge") .Prerelease) }}latest{{ end }}'
+    platforms:
+      - '{{ if contains .Env.IMAGE_ARCHS "amd64" }}linux/amd64{{ end }}'
+      - '{{ if contains .Env.IMAGE_ARCHS "arm64" }}linux/arm64{{ end }}'
+    extra_files:
+      - licenses
+    build_args:
+      go_licenses_version: "{{ .Env.GO_LICENSES_VERSION }}"
+      restic_version: "{{ .Env.RESTIC_VERSION }}"
+    labels:
+      org.opencontainers.image.created: "{{ .Date }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"
+      org.opencontainers.image.version: "{{ .Tag }}"
+
+changelog:
+  use: github-native
+  disable: '{{ eq .Tag "edge" }}'
+
+release:
+  prerelease: auto
+  disable: '{{ eq .Tag "edge" }}'
