@@ -72,3 +72,21 @@ func TestCommandFailure_FloodedStderrStaysSafe(t *testing.T) {
 		t.Error("the error does not say that output was cut")
 	}
 }
+
+func TestSanitizeStderr_ReadsJSON(t *testing.T) {
+	t.Parallel()
+
+	stderr := `/nope does not exist, skipping
+{"message_type":"error","error":{"message":"open /b: permission denied"},"during":"archival"}
+{"message_type":"exit_error","code":1,"message":"Fatal: open rest:https://u:s\u0065cret@host/: refused"}
+{"other":1}
+`
+	want := `/nope does not exist, skipping
+open /b: permission denied
+Fatal: open rest:https://u:***@host/: refused
+{"other":1}`
+
+	if got := restic.SanitizeStderr([]byte(stderr), false); got != want {
+		t.Errorf("SanitizeStderr() = %q, want %q", got, want)
+	}
+}
