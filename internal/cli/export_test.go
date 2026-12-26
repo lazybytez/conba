@@ -28,6 +28,7 @@ var (
 	HandleStatusError   = handleStatusError
 
 	PrintDryRun = printDryRun
+	EmitDryRun  = emitDryRun
 
 	ExitCode    = exitCode
 	EmitVersion = emitVersion
