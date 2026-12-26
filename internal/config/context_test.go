@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/lazybytez/conba/internal/config"
+	"github.com/lazybytez/conba/internal/report"
 )
 
 func TestWithConfigAndFromContext(t *testing.T) {
@@ -12,7 +13,7 @@ func TestWithConfigAndFromContext(t *testing.T) {
 
 	cfg := &config.Config{
 		Logging: config.LoggingConfig{Level: config.LogLevelInfo},
-		Output:  config.OutputConfig{Format: config.OutputFormatAuto},
+		Output:  config.OutputConfig{Format: string(report.ModeText)},
 		Runtime: config.RuntimeConfig{
 			Type:   config.RuntimeTypeDocker,
 			Docker: config.DockerConfig{Host: ""},

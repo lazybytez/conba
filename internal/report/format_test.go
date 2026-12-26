@@ -1,46 +1,61 @@
 package report_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/lazybytez/conba/internal/report"
 )
 
-func TestResolveCore(t *testing.T) {
+func TestParseMode(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name      string
-		flag      string
-		config    string
-		tty       bool
-		noColor   bool
-		wantMode  report.Mode
-		wantColor bool
+		value   string
+		want    report.Mode
+		wantErr error
 	}{
-		{"auto on tty", "", "auto", true, false, report.ModeText, true},
-		{"auto off tty", "", "auto", false, false, report.ModeJSON, false},
-		{"flag json over tty", "json", "auto", true, false, report.ModeJSON, false},
-		{"flag text off tty no color", "text", "auto", false, false, report.ModeText, false},
-		{"no_color suppresses color", "", "auto", true, true, report.ModeText, false},
-		{"config json", "", "json", true, false, report.ModeJSON, false},
-		{"config text off tty", "", "text", false, false, report.ModeText, false},
-		{"garbage falls back to auto tty", "x", "y", true, false, report.ModeText, true},
-		{"garbage falls back to auto non-tty", "x", "y", false, false, report.ModeJSON, false},
-		{"flag wins over config", "text", "json", true, false, report.ModeText, true},
+		{"", report.ModeText, nil},
+		{"text", report.ModeText, nil},
+		{"json", report.ModeJSON, nil},
+		{"JSON", report.ModeJSON, nil},
+		{"yaml", "", report.ErrInvalidMode},
+		{"auto", "", report.ErrInvalidMode},
+	}
+
+	for _, test := range tests {
+		t.Run(test.value, func(t *testing.T) {
+			t.Parallel()
+
+			mode, err := report.ParseMode(test.value)
+			if mode != test.want || !errors.Is(err, test.wantErr) {
+				t.Errorf("ParseMode(%q) = %q, %v, want %q, %v",
+					test.value, mode, err, test.want, test.wantErr)
+			}
+		})
+	}
+}
+
+func TestColorEnabled(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		tty     bool
+		noColor string
+		want    bool
+	}{
+		{"terminal", true, "", true},
+		{"terminal with NO_COLOR", true, "1", false},
+		{"no terminal", false, "", false},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			mode, color := report.ResolveCore(test.flag, test.config, test.tty, test.noColor)
-			if mode != test.wantMode {
-				t.Errorf("mode = %q, want %q", mode, test.wantMode)
-			}
-
-			if color != test.wantColor {
-				t.Errorf("color = %v, want %v", color, test.wantColor)
+			if got := report.UseColor(test.tty, test.noColor); got != test.want {
+				t.Errorf("UseColor(%v, %q) = %v, want %v", test.tty, test.noColor, got, test.want)
 			}
 		})
 	}

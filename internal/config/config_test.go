@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/lazybytez/conba/internal/config"
+	"github.com/lazybytez/conba/internal/report"
 )
 
 func TestLoadDefaults(t *testing.T) {
@@ -23,8 +24,8 @@ func TestLoadDefaults(t *testing.T) {
 		t.Errorf("Logging.Level = %q, want %q", cfg.Logging.Level, config.LogLevelInfo)
 	}
 
-	if cfg.Output.Format != config.OutputFormatAuto {
-		t.Errorf("Output.Format = %q, want %q", cfg.Output.Format, config.OutputFormatAuto)
+	if cfg.Output.Format != string(report.ModeText) {
+		t.Errorf("Output.Format = %q, want %q", cfg.Output.Format, string(report.ModeText))
 	}
 
 	if cfg.Runtime.Type != config.RuntimeTypeDocker {
@@ -106,8 +107,8 @@ func TestLoadFromYAMLFile(t *testing.T) {
 		t.Errorf("Logging.Level = %q, want %q", cfg.Logging.Level, config.LogLevelDebug)
 	}
 
-	if cfg.Output.Format != config.OutputFormatJSON {
-		t.Errorf("Output.Format = %q, want %q", cfg.Output.Format, config.OutputFormatJSON)
+	if cfg.Output.Format != string(report.ModeJSON) {
+		t.Errorf("Output.Format = %q, want %q", cfg.Output.Format, string(report.ModeJSON))
 	}
 }
 
@@ -123,8 +124,8 @@ func TestLoadEnvOverride(t *testing.T) {
 		t.Errorf("Logging.Level = %q, want %q", cfg.Logging.Level, config.LogLevelDebug)
 	}
 
-	if cfg.Output.Format != config.OutputFormatAuto {
-		t.Errorf("Output.Format = %q, want %q", cfg.Output.Format, config.OutputFormatAuto)
+	if cfg.Output.Format != string(report.ModeText) {
+		t.Errorf("Output.Format = %q, want %q", cfg.Output.Format, string(report.ModeText))
 	}
 }
 
@@ -149,12 +150,12 @@ func TestLoadValidation(t *testing.T) {
 		{
 			name:    "invalid output format xml",
 			yaml:    "output:\n  format: xml\n",
-			wantErr: config.ErrInvalidOutputFormat,
+			wantErr: report.ErrInvalidMode,
 		},
 		{
 			name:    "invalid output format human",
 			yaml:    "output:\n  format: human\n",
-			wantErr: config.ErrInvalidOutputFormat,
+			wantErr: report.ErrInvalidMode,
 		},
 		{
 			name:    "invalid runtime type podman",

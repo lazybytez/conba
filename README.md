@@ -74,7 +74,9 @@ retention:
 
 logging:
   level: "info"
-  format: "human"
+
+output:
+  format: "text"
 ```
 
 Run a backup:
@@ -313,6 +315,19 @@ conba verify              # Verify restic repository integrity
 conba verify --read-data  # Full data verification (slow)
 conba version             # Print version info
 ```
+
+### Output formats
+
+conba prints text. For scripts and log collectors, `--output json` (`-o json`),
+`output.format: json` in the config or `CONBA_OUTPUT_FORMAT=json` prints one JSON
+object per line instead. Each one has at least `time`, `level` and `event`:
+
+```sh
+conba snapshots -o json | jq -r 'select(.event == "snapshot") | .id'
+```
+
+The log on stderr uses the same format. Text is colored on a terminal, unless
+`--no-color` is given or `NO_COLOR` is set.
 
 ## Development
 

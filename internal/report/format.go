@@ -1,9 +1,14 @@
 package report
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"strings"
 )
+
+// ErrInvalidMode indicates an output format that is not supported.
+var ErrInvalidMode = errors.New("invalid output format")
 
 // Mode is the output rendering mode.
 type Mode string
@@ -14,42 +19,26 @@ const (
 	ModeJSON Mode = "json"
 )
 
-// Resolve determines the output mode and whether color is enabled from the
-// --output flag value, the configured output.format, and stdout.
-//
-// Precedence: an explicit "text"/"json" flag wins, then config; anything
-// else ("auto" or empty) resolves to text on a terminal and json otherwise.
-// Color is enabled only in text mode, on a terminal, with NO_COLOR unset.
-func Resolve(flagValue, configValue string, stdout *os.File) (Mode, bool) {
-	_, noColor := os.LookupEnv("NO_COLOR")
-
-	return resolve(flagValue, configValue, isTerminal(stdout), noColor)
+// ParseMode returns the mode that value names. An empty value is ModeText.
+func ParseMode(value string) (Mode, error) {
+	switch mode := Mode(strings.ToLower(value)); mode {
+	case "":
+		return ModeText, nil
+	case ModeText, ModeJSON:
+		return mode, nil
+	default:
+		return "", fmt.Errorf("%w: %q must be %s or %s", ErrInvalidMode, value, ModeText, ModeJSON)
+	}
 }
 
-// resolve is the testable core of Resolve with terminal and NO_COLOR state
-// passed in explicitly.
-func resolve(flagValue, configValue string, tty, noColor bool) (Mode, bool) {
-	mode := resolveMode(flagValue, configValue, tty)
-	color := mode == ModeText && tty && !noColor
-
-	return mode, color
+// ColorEnabled reports whether text written to out should be colored. That is
+// the case on a terminal, unless the NO_COLOR environment variable is set.
+func ColorEnabled(out *os.File) bool {
+	return useColor(isTerminal(out), os.Getenv("NO_COLOR"))
 }
 
-func resolveMode(flagValue, configValue string, tty bool) Mode {
-	for _, value := range []string{flagValue, configValue} {
-		switch strings.ToLower(value) {
-		case string(ModeText):
-			return ModeText
-		case string(ModeJSON):
-			return ModeJSON
-		}
-	}
-
-	if tty {
-		return ModeText
-	}
-
-	return ModeJSON
+func useColor(tty bool, noColor string) bool {
+	return tty && noColor == ""
 }
 
 func isTerminal(file *os.File) bool {

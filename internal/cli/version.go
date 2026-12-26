@@ -2,9 +2,9 @@ package cli
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/lazybytez/conba/internal/build"
+	"github.com/lazybytez/conba/internal/config"
 	"github.com/lazybytez/conba/internal/report"
 	"github.com/spf13/cobra"
 )
@@ -22,16 +22,12 @@ func NewVersionCommand() *cobra.Command {
 }
 
 func runVersion(cmd *cobra.Command, _ []string) error {
-	// version skips config loading (and thus the root reporter), so it
-	// resolves the output mode from the inherited --output/--no-color flags
-	// directly. The flags are absent when RunE is invoked on a detached
-	// command; flagString then yields "" and the mode falls back to auto.
-	mode, color := report.Resolve(flagString(cmd.Flags(), "output"), "auto", os.Stdout)
-	if flagBool(cmd.Flags(), "no-color") {
-		color = false
+	mode, err := versionOutputMode(cmd)
+	if err != nil {
+		return err
 	}
 
-	reporter := report.New(mode, cmd.OutOrStdout(), color)
+	reporter := report.New(mode, cmd.OutOrStdout(), false)
 	reporter.Emit(report.Event{
 		Level: report.LevelInfo,
 		Name:  "version",
@@ -47,4 +43,24 @@ func runVersion(cmd *cobra.Command, _ []string) error {
 	})
 
 	return nil
+}
+
+// versionOutputMode returns the output mode of the version command. It works
+// without a valid config, so config errors are ignored.
+func versionOutputMode(cmd *cobra.Command) (report.Mode, error) {
+	format := flagString(cmd.Flags(), "output")
+
+	if format == "" {
+		cfg, err := config.Load(flagString(cmd.Flags(), "config"))
+		if err == nil {
+			format = cfg.Output.Format
+		}
+	}
+
+	mode, err := report.ParseMode(format)
+	if err != nil {
+		return "", fmt.Errorf("parse --output: %w", err)
+	}
+
+	return mode, nil
 }

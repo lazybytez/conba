@@ -7,6 +7,7 @@ import (
 
 	"github.com/lazybytez/conba/internal/config"
 	"github.com/lazybytez/conba/internal/logging"
+	"github.com/lazybytez/conba/internal/report"
 	"github.com/spf13/cobra"
 	"go.uber.org/zap"
 )
@@ -16,7 +17,7 @@ func testConfigWithRestic(resticCfg config.ResticConfig) *config.Config {
 		Logging: config.LoggingConfig{
 			Level: config.LogLevelInfo,
 		},
-		Output: config.OutputConfig{Format: config.OutputFormatAuto},
+		Output: config.OutputConfig{Format: string(report.ModeText)},
 		Runtime: config.RuntimeConfig{
 			Type: config.RuntimeTypeDocker,
 			Docker: config.DockerConfig{

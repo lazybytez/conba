@@ -3,6 +3,7 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 
@@ -33,10 +34,12 @@ func NewRootCommand() *cobra.Command {
 				return fmt.Errorf("load config: %w", err)
 			}
 
-			mode, color := report.Resolve(outputFormat, cfg.Output.Format, os.Stdout)
-			if noColor {
-				color = false
+			mode, err := report.ParseMode(cmp.Or(outputFormat, cfg.Output.Format))
+			if err != nil {
+				return fmt.Errorf("parse --output: %w", err)
 			}
+
+			color := !noColor && mode == report.ModeText && report.ColorEnabled(os.Stdout)
 
 			logger, err := logging.New(cfg.Logging.Level, mode == report.ModeJSON, color)
 			if err != nil {
@@ -54,7 +57,7 @@ func NewRootCommand() *cobra.Command {
 
 	cmd.PersistentFlags().StringVarP(&cfgFile, "config", "c", "", "path to config file")
 	cmd.PersistentFlags().StringVarP(&outputFormat, "output", "o", "",
-		"output format: text or json (default: auto-detect by terminal)")
+		"output format: text or json (default: output.format from the config, or text)")
 	cmd.PersistentFlags().BoolVar(&noColor, "no-color", false, "disable colored output")
 	cmd.AddCommand(NewVersionCommand())
 	cmd.AddCommand(NewInitCommand())
