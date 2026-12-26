@@ -5,6 +5,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -56,6 +57,9 @@ var ErrInvalidFilterPattern = precondition.New("invalid filter pattern")
 // ErrInvalidRuntimeType indicates a runtime type value that is not supported.
 var ErrInvalidRuntimeType = precondition.New("invalid runtime type")
 
+// ErrInvalidHostname indicates a host name that cannot be part of a tag.
+var ErrInvalidHostname = precondition.New("invalid hostname")
+
 // ErrInvalidRetention indicates a retention value below zero.
 var ErrInvalidRetention = precondition.New("invalid retention")
 
@@ -75,6 +79,9 @@ var ErrMissingPassword = precondition.New(
 
 // Config is the top-level configuration structure for conba.
 type Config struct {
+	// Hostname names this host in the snapshots. It is that of the system when
+	// the config does not set it.
+	Hostname          string                  `mapstructure:"hostname"`
 	Logging           LoggingConfig           `mapstructure:"logging"`
 	Output            OutputConfig            `mapstructure:"output"`
 	Runtime           RuntimeConfig           `mapstructure:"runtime"`
@@ -215,6 +222,13 @@ func Load(cfgFile string) (*Config, error) {
 		return nil, err
 	}
 
+	if cfg.Hostname == "" {
+		cfg.Hostname, err = os.Hostname()
+		if err != nil {
+			return nil, fmt.Errorf("read the host name, set hostname in the config: %w", err)
+		}
+	}
+
 	return &cfg, nil
 }
 
@@ -254,6 +268,7 @@ func readConfigFile(viperInstance *viper.Viper, cfgFile string) error {
 // env vars during Unmarshal. Without a registered key, env-only loading
 // silently leaves the field empty.
 func setDefaults(viperInstance *viper.Viper) {
+	viperInstance.SetDefault("hostname", "")
 	viperInstance.SetDefault("logging.level", LogLevelInfo)
 	viperInstance.SetDefault("output.format", string(report.ModeText))
 	viperInstance.SetDefault("runtime.type", RuntimeTypeDocker)
@@ -272,6 +287,14 @@ func setDefaults(viperInstance *viper.Viper) {
 }
 
 func (c *Config) validate() error {
+	if strings.ContainsAny(c.Hostname, ", \t\n") {
+		return fmt.Errorf(
+			"%w: %q must not contain commas or spaces",
+			ErrInvalidHostname,
+			c.Hostname,
+		)
+	}
+
 	switch c.Logging.Level {
 	case LogLevelDebug, LogLevelInfo, LogLevelWarn, LogLevelError:
 	default:
