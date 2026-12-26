@@ -117,7 +117,6 @@ func newStreamTestClient(t *testing.T) *restic.Client {
 		Repository:   repoPath,
 		Password:     "test-password",
 		PasswordFile: "",
-		ExtraArgs:    nil,
 		Environment: map[string]string{
 			"PATH":             "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
 			"RESTIC_CACHE_DIR": cacheDir,

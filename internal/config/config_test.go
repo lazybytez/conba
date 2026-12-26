@@ -77,10 +77,6 @@ func assertResticDefaults(
 		t.Errorf("PasswordFile = %q, want %q", restic.PasswordFile, "")
 	}
 
-	if len(restic.ExtraArgs) != 0 {
-		t.Errorf("ExtraArgs = %v, want empty", restic.ExtraArgs)
-	}
-
 	if len(restic.Environment) != 0 {
 		t.Errorf("Environment = %v, want empty", restic.Environment)
 	}
@@ -143,11 +139,6 @@ func TestLoadValidation(t *testing.T) {
 			wantErr: config.ErrInvalidLogLevel,
 		},
 		{
-			name:    "invalid level fatal",
-			yaml:    "logging:\n  level: fatal\n",
-			wantErr: config.ErrInvalidLogLevel,
-		},
-		{
 			name:    "invalid output format xml",
 			yaml:    "output:\n  format: xml\n",
 			wantErr: report.ErrInvalidMode,
@@ -161,6 +152,11 @@ func TestLoadValidation(t *testing.T) {
 			name:    "invalid runtime type podman",
 			yaml:    "runtime:\n  type: podman\n",
 			wantErr: config.ErrInvalidRuntimeType,
+		},
+		{
+			name:    "negative retention",
+			yaml:    "retention:\n  keep_weekly: -1\n",
+			wantErr: config.ErrInvalidRetention,
 		},
 	}
 
@@ -274,6 +270,32 @@ func TestLoadDiscoveryFromYAML(t *testing.T) {
 	}
 }
 
+func TestLoad_RejectsUnknownKeys(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]string{
+		"logging.format":    "logging:\n  format: json\n",
+		"restic.extra_args": "restic:\n  extra_args: [\"--verbose\"]\n",
+		"retentoin":         "retentoin:\n  keep_daily: 7\n",
+	}
+
+	for key, yaml := range tests {
+		t.Run(key, func(t *testing.T) {
+			t.Parallel()
+
+			cfgFile := filepath.Join(t.TempDir(), "conba.yaml")
+			writeFile(t, cfgFile, yaml)
+
+			_, err := config.Load(cfgFile)
+
+			name := key[strings.LastIndex(key, ".")+1:]
+			if err == nil || !strings.Contains(err.Error(), "invalid keys: "+name) {
+				t.Errorf("Load() error = %v, want it to name %s", err, name)
+			}
+		})
+	}
+}
+
 func TestLoadResticFromYAML(t *testing.T) {
 	t.Parallel()
 
@@ -284,7 +306,6 @@ func TestLoadResticFromYAML(t *testing.T) {
   repository: "/tmp/restic-test-repo"
   password: "secret"
   password_file: "/run/secrets/restic-pw"
-  extra_args: ["--verbose"]
   environment:
     RESTIC_CACHE_DIR: "/tmp/restic-cache"
 `)
@@ -321,10 +342,6 @@ func TestLoadResticFromYAML(t *testing.T) {
 			cfg.Restic.PasswordFile,
 			"/run/secrets/restic-pw",
 		)
-	}
-
-	if !slices.Equal(cfg.Restic.ExtraArgs, []string{"--verbose"}) {
-		t.Errorf("Restic.ExtraArgs = %v, want %v", cfg.Restic.ExtraArgs, []string{"--verbose"})
 	}
 
 	assertResticEnvironment(t, cfg.Restic.Environment, map[string]string{
@@ -372,7 +389,6 @@ func TestResticConfigValidate_Valid(t *testing.T) {
 		Repository:   "/tmp/repo",
 		Password:     "secret",
 		PasswordFile: "",
-		ExtraArgs:    nil,
 		Environment:  nil,
 	}
 
@@ -390,7 +406,6 @@ func TestResticConfigValidate_PasswordFileValid(t *testing.T) {
 		Repository:   "/tmp/repo",
 		Password:     "",
 		PasswordFile: "/tmp/passfile",
-		ExtraArgs:    nil,
 		Environment:  nil,
 	}
 
@@ -408,7 +423,6 @@ func TestResticConfigValidate_MissingRepository(t *testing.T) {
 		Repository:   "",
 		Password:     "secret",
 		PasswordFile: "",
-		ExtraArgs:    nil,
 		Environment:  nil,
 	}
 
@@ -430,7 +444,6 @@ func TestResticConfigValidate_MissingPassword(t *testing.T) {
 		Repository:   "/tmp/repo",
 		Password:     "",
 		PasswordFile: "",
-		ExtraArgs:    nil,
 		Environment:  nil,
 	}
 
@@ -679,7 +692,7 @@ func TestLoad_EmptyRetentionDoesNotFail(t *testing.T) {
 	}{
 		{
 			name: "no retention block",
-			yaml: "logging:\n  level: info\n  format: human\n",
+			yaml: "logging:\n  level: info\n",
 		},
 		{
 			name: "empty retention block",
