@@ -47,7 +47,7 @@ Format: `prefix(scope): subject` (max 50 character subject)
 `style`, `test`, `sec`
 
 **Scopes:** `deps`, `devops`, `cli`, `backup`, `config`, `docker`, `restic`, `filter`,
-`retention`, `logging`
+`retention`, `logging`, `report`
 
 ### Development Setup
 

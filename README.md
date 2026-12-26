@@ -57,6 +57,9 @@ or pass any other path with `-c`. The working directory is not searched:
 restic:
   repository: "s3:s3.amazonaws.com/my-bucket"
   password_file: "/run/secrets/restic-password"
+  environment:
+    AWS_ACCESS_KEY_ID: "..."
+    AWS_SECRET_ACCESS_KEY: "..."
 
 runtime:
   type: docker
@@ -78,6 +81,13 @@ logging:
 output:
   format: "text"
 ```
+
+`restic.environment` sets variables for restic. The names are converted to upper case.
+restic also sees these variables of the conba process, unless the config sets them:
+`HOME`, `PATH`, `TMPDIR`, `XDG_CACHE_HOME`, the proxy variables, `SSH_AUTH_SOCK`,
+`SSL_CERT_FILE` and `SSL_CERT_DIR`, and everything that starts with `RESTIC_`,
+`AWS_`, `B2_`, `AZURE_`, `GOOGLE_`, `OS_`, `RCLONE_` or `ST_`. The repository and
+the password always come from the conba config. No other variable is passed on.
 
 Run a backup:
 
