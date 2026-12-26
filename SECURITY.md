@@ -23,6 +23,17 @@ Include as much of the following as possible:
 
 Only the latest release is supported with security updates.
 
+## Running conba Safely
+
+- Anyone who can write the config file controls conba. It names the restic binary to
+  run, the repository to write to, and whether commands from container labels are
+  executed. Keep the file owned by the user that runs conba and writable only by them.
+- conba reads `-c <path>`, `$HOME/.config/conba/conba.yaml` or `/etc/conba/conba.yaml`.
+  It does not read a config file from the working directory.
+- Access to the Docker socket is equivalent to root access on the host. Consider a
+  socket proxy that only allows what conba needs: the ping, version, container list
+  and exec endpoints. Set its address as `runtime.docker.host`.
+
 ## Scope
 
 Third-party dependencies are monitored but not directly maintained by us.

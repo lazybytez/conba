@@ -36,6 +36,17 @@ const DefaultDockerHost = "unix:///var/run/docker.sock"
 // DefaultResticBinary is the default restic binary name.
 const DefaultResticBinary = "restic"
 
+// Directories searched for conba.yaml when no path is given. The working
+// directory is not one of them, so it has no influence on a privileged run.
+const (
+	userConfigDir   = "$HOME/.config/conba"
+	systemConfigDir = "/etc/conba"
+)
+
+// configLocations tells the user where a setting can come from.
+const configLocations = "set it in the config file (pass it with -c, or place conba.yaml in " +
+	userConfigDir + " or " + systemConfigDir + ")"
+
 // ErrInvalidLogLevel indicates a log level value that is not supported.
 var ErrInvalidLogLevel = errors.New("invalid log level")
 
@@ -110,15 +121,15 @@ type ResticConfig struct {
 func (r ResticConfig) Validate() error {
 	if r.Repository == "" {
 		return fmt.Errorf(
-			"%w: set it in the config file or via CONBA_RESTIC_REPOSITORY",
-			ErrMissingRepository,
+			"%w: %s or via CONBA_RESTIC_REPOSITORY",
+			ErrMissingRepository, configLocations,
 		)
 	}
 
 	if r.Password == "" && r.PasswordFile == "" {
 		return fmt.Errorf(
-			"%w: set it in the config file or via CONBA_RESTIC_PASSWORD",
-			ErrMissingPassword,
+			"%w: %s or via CONBA_RESTIC_PASSWORD",
+			ErrMissingPassword, configLocations,
 		)
 	}
 
@@ -157,8 +168,9 @@ type LoggingConfig struct {
 	Format string `mapstructure:"format"`
 }
 
-// Load reads configuration from the given file path (if non-empty),
-// environment variables, and built-in defaults. It returns the validated
+// Load reads configuration from the given file path, or from conba.yaml in the
+// user or system config directory when cfgFile is empty. Environment variables
+// and built-in defaults complete it. It returns the validated
 // configuration or an error.
 func Load(cfgFile string) (*Config, error) {
 	viperInstance := viper.New()
@@ -203,9 +215,8 @@ func readConfigFile(viperInstance *viper.Viper, cfgFile string) error {
 
 	viperInstance.SetConfigName("conba")
 	viperInstance.SetConfigType("yaml")
-	viperInstance.AddConfigPath(".")
-	viperInstance.AddConfigPath("$HOME/.config/conba")
-	viperInstance.AddConfigPath("/etc/conba")
+	viperInstance.AddConfigPath(userConfigDir)
+	viperInstance.AddConfigPath(systemConfigDir)
 
 	err := viperInstance.ReadInConfig()
 	if err == nil {

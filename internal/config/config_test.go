@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/lazybytez/conba/internal/config"
@@ -713,5 +714,72 @@ func TestLoad_EmptyRetentionDoesNotFail(t *testing.T) {
 				t.Errorf("Retention = %+v, want %+v", cfg.Retention, want)
 			}
 		})
+	}
+}
+
+const loggingDebugYAML = "logging:\n  level: debug\n"
+
+func TestLoad_IgnoresWorkingDirectory(t *testing.T) {
+	workDir := t.TempDir()
+	writeFile(t, filepath.Join(workDir, "conba.yaml"), loggingDebugYAML)
+	t.Chdir(workDir)
+	t.Setenv("HOME", t.TempDir())
+
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatalf("Load() returned unexpected error: %v", err)
+	}
+
+	if cfg.Logging.Level != config.LogLevelInfo {
+		t.Errorf("Logging.Level = %q, want the default, not the value from the working directory",
+			cfg.Logging.Level)
+	}
+}
+
+func TestLoad_FindsConfigInHome(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(home, ".config", "conba")
+
+	err := os.MkdirAll(dir, 0o700)
+	if err != nil {
+		t.Fatalf("create config directory: %v", err)
+	}
+
+	writeFile(t, filepath.Join(dir, "conba.yaml"), loggingDebugYAML)
+	t.Setenv("HOME", home)
+
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatalf("Load() returned unexpected error: %v", err)
+	}
+
+	if cfg.Logging.Level != config.LogLevelDebug {
+		t.Errorf("Logging.Level = %q, want %q", cfg.Logging.Level, config.LogLevelDebug)
+	}
+}
+
+func TestResticConfigValidate_NamesConfigLocations(t *testing.T) {
+	t.Parallel()
+
+	var cfg config.Config
+
+	err := cfg.Restic.Validate()
+	if err == nil {
+		t.Fatal("Validate() = nil, want an error")
+	}
+
+	for _, want := range []string{"-c", "$HOME/.config/conba", "/etc/conba"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("Validate() error = %q, want it to mention %q", err, want)
+		}
+	}
+}
+
+func writeFile(t *testing.T, path, content string) {
+	t.Helper()
+
+	err := os.WriteFile(path, []byte(content), 0o600)
+	if err != nil {
+		t.Fatalf("write %q: %v", path, err)
 	}
 }

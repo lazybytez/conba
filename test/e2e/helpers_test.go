@@ -70,9 +70,24 @@ type runResult struct {
 	Err      error
 }
 
-// runConba executes the pre-built conba binary with the supplied args.
-// Non-zero exit codes are reported via ExitCode and do not set Err.
+// runConba executes the pre-built conba binary with the supplied args. When
+// cfg.Dir holds a conba.yaml, it is passed with --config.
 func runConba(t *testing.T, cfg runConfig, args ...string) runResult {
+	t.Helper()
+
+	path := filepath.Join(cfg.Dir, conbaConfigFilename)
+
+	_, err := os.Stat(path)
+	if err == nil {
+		args = append([]string{"--config", path}, args...)
+	}
+
+	return runConbaRaw(t, cfg, args...)
+}
+
+// runConbaRaw executes the pre-built conba binary with exactly the supplied
+// args. Non-zero exit codes are reported via ExitCode and do not set Err.
+func runConbaRaw(t *testing.T, cfg runConfig, args ...string) runResult {
 	t.Helper()
 
 	ctx, cancel := context.WithTimeout(context.Background(), conbaCommandTimeout)
