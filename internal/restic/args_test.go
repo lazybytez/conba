@@ -264,19 +264,19 @@ func TestBuildDumpArgs(t *testing.T) {
 			name:       "simple filename",
 			snapshotID: "abc",
 			filename:   "dump.sql",
-			want:       []string{"dump", "abc", "dump.sql"},
+			want:       []string{"dump", "--quiet", "abc", "dump.sql"},
 		},
 		{
 			name:       "absolute filename",
 			snapshotID: "deadbeef",
 			filename:   "/data/dump.sql",
-			want:       []string{"dump", "deadbeef", "/data/dump.sql"},
+			want:       []string{"dump", "--quiet", "deadbeef", "/data/dump.sql"},
 		},
 		{
 			name:       "filename with spaces",
 			snapshotID: "abc",
 			filename:   "/data/my dump.sql",
-			want:       []string{"dump", "abc", "/data/my dump.sql"},
+			want:       []string{"dump", "--quiet", "abc", "/data/my dump.sql"},
 		},
 	}
 

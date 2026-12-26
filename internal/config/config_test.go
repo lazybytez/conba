@@ -144,14 +144,14 @@ func TestLoadValidation(t *testing.T) {
 			wantErr: report.ErrInvalidMode,
 		},
 		{
-			name:    "invalid output format human",
-			yaml:    "output:\n  format: human\n",
-			wantErr: report.ErrInvalidMode,
-		},
-		{
 			name:    "invalid runtime type podman",
 			yaml:    "runtime:\n  type: podman\n",
 			wantErr: config.ErrInvalidRuntimeType,
+		},
+		{
+			name:    "negative lock timeout",
+			yaml:    "restic:\n  lock_timeout: -1s\n",
+			wantErr: config.ErrInvalidLockTimeout,
 		},
 		{
 			name:    "negative retention",
@@ -389,6 +389,7 @@ func TestResticConfigValidate_Valid(t *testing.T) {
 		Repository:   "/tmp/repo",
 		Password:     "secret",
 		PasswordFile: "",
+		LockTimeout:  0,
 		Environment:  nil,
 	}
 
@@ -406,6 +407,7 @@ func TestResticConfigValidate_PasswordFileValid(t *testing.T) {
 		Repository:   "/tmp/repo",
 		Password:     "",
 		PasswordFile: "/tmp/passfile",
+		LockTimeout:  0,
 		Environment:  nil,
 	}
 
@@ -423,6 +425,7 @@ func TestResticConfigValidate_MissingRepository(t *testing.T) {
 		Repository:   "",
 		Password:     "secret",
 		PasswordFile: "",
+		LockTimeout:  0,
 		Environment:  nil,
 	}
 
@@ -444,6 +447,7 @@ func TestResticConfigValidate_MissingPassword(t *testing.T) {
 		Repository:   "/tmp/repo",
 		Password:     "",
 		PasswordFile: "",
+		LockTimeout:  0,
 		Environment:  nil,
 	}
 
