@@ -14,6 +14,7 @@ import (
 
 func testConfigWithRestic(resticCfg config.ResticConfig) *config.Config {
 	return &config.Config{
+		Hostname: testHost1,
 		Logging: config.LoggingConfig{
 			Level: config.LogLevelInfo,
 		},

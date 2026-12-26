@@ -167,7 +167,9 @@ func runRestore(cmd *cobra.Command, _ []string) error {
 
 	defer func() { _ = dockerRT.Close() }()
 
-	deps := &productionRestoreDeps{client: client, runtime: dockerRT}
+	deps := &productionRestoreDeps{
+		client: client, runtime: dockerRT, hostname: cfg.Hostname,
+	}
 
 	opts := RestoreCoreOptions{
 		Container:        flagString(cmd.Flags(), "container"),
@@ -612,8 +614,9 @@ func mapStreamError(err error, container string) error {
 // Docker SDK (the runtime CommandExecer) -- the same path the backup
 // pre-backup feature uses -- so no docker CLI binary is required.
 type productionRestoreDeps struct {
-	client  *restic.Client
-	runtime *docker.Client
+	client   *restic.Client
+	runtime  *docker.Client
+	hostname string
 }
 
 // Snapshots implements RestoreCoreDeps.
@@ -683,12 +686,7 @@ func (p *productionRestoreDeps) Exec(
 
 // Hostname implements RestoreCoreDeps.
 func (p *productionRestoreDeps) Hostname() (string, error) {
-	host, err := os.Hostname()
-	if err != nil {
-		return "", fmt.Errorf("get hostname: %w", err)
-	}
-
-	return host, nil
+	return p.hostname, nil
 }
 
 // LookupContainer implements RestoreCoreDeps. It returns the first running

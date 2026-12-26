@@ -3,7 +3,6 @@ package cli
 import (
 	"fmt"
 	"io"
-	"os"
 	"strings"
 
 	"github.com/lazybytez/conba/internal/backup"
@@ -107,12 +106,9 @@ func emitDryRunVolumes(reporter report.Reporter, group []discovery.Target) int {
 // preBackupEnabled is false, pre-backup labels are ignored and every
 // container renders the per-mount listing only, matching what the actual
 // backup would do with the feature disabled.
-func printDryRun(out io.Writer, targets []discovery.Target, preBackupEnabled bool) error {
-	hostname, err := os.Hostname()
-	if err != nil {
-		return fmt.Errorf("get hostname: %w", err)
-	}
-
+func printDryRun(
+	out io.Writer, targets []discovery.Target, hostname string, preBackupEnabled bool,
+) error {
 	var volumeCount int
 
 	for _, group := range discovery.GroupByContainer(targets) {
@@ -124,7 +120,7 @@ func printDryRun(out io.Writer, targets []discovery.Target, preBackupEnabled boo
 		volumeCount += count
 	}
 
-	_, err = fmt.Fprintf(out, "%d volume(s) would be backed up.\n", volumeCount)
+	_, err := fmt.Fprintf(out, "%d volume(s) would be backed up.\n", volumeCount)
 	if err != nil {
 		return fmt.Errorf("writing output: %w", err)
 	}
