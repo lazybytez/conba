@@ -61,14 +61,14 @@ task lint      # Run golangci-lint
 task go:fmt    # Format code
 ```
 
-See the [README](README.md) for full details.
+`task e2e` runs the end-to-end tests against a real Docker daemon and restic. [AGENTS.md](AGENTS.md)
+explains the structure of the code and the rules for changes.
 
 ## Releases
 
-Every push to `main` publishes the image `ghcr.io/lazybytez/conba:edge`. A tag such as
-`v1.2.3` publishes the images `v1.2.3`, `v1.2` and `latest`, and a GitHub release with
-binaries for Linux. GoReleaser builds everything. `task release:snapshot` does the same without
-publishing, and `task docker:build` only builds the image for your platform.
+Maintainers release new versions as described in [RELEASING.md](RELEASING.md).
+
+## Dependencies
 
 The image and the archives contain the licenses of all included software. The build collects
 them and fails when a Go module has none. Before you add a dependency, check that its license
