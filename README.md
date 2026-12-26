@@ -313,7 +313,7 @@ conba snapshots           # List snapshots
 conba diff <a> <b>        # Show file differences between two snapshots
 conba verify              # Verify restic repository integrity
 conba verify --read-data  # Full data verification (slow)
-conba version             # Print version info
+conba version             # Print version info and check the installed restic against the recommended one
 ```
 
 ### Output formats
@@ -337,6 +337,14 @@ The log on stderr uses the same format. Text is colored on a terminal, unless
 | `1` | Something the user can fix, such as a missing or invalid setting |
 | `2` | Some volumes failed, others succeeded |
 | `3` | Every volume failed, or an unexpected error |
+
+### Restic version check
+
+The container image bundles the restic version that conba is tested with. The
+standalone binary uses the restic of the host: `restic.binary` from the config, or
+`restic` from `PATH`. `conba version` shows both versions, and warns when they
+differ in the major or minor version, or when restic is missing or cannot be run.
+It also works without a valid config.
 
 ## Development
 
