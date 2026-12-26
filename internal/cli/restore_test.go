@@ -1078,7 +1078,7 @@ func (s *restoreStubs) LookupContainer(
 
 // Restore implements cli.RestoreCoreDeps.
 func (s *restoreStubs) Restore(
-	_ context.Context, snapshotID, targetPath string, dryRun bool,
+	_ context.Context, snapshotID, _, targetPath string, dryRun bool,
 ) error {
 	s.restoreCalled = true
 	s.restoreSnapshotID = snapshotID

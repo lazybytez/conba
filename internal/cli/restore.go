@@ -98,7 +98,9 @@ type RestoreCoreDeps interface {
 	Snapshots(ctx context.Context, tags []string) ([]restic.Snapshot, error)
 	// Restore extracts snapshotID into targetPath; dryRun=true reports
 	// without writing files.
-	Restore(ctx context.Context, snapshotID, targetPath string, dryRun bool) error
+	Restore(
+		ctx context.Context, snapshotID, sourcePath, targetPath string, dryRun bool,
+	) error
 	// Dump streams filename inside snapshotID to stdout.
 	Dump(ctx context.Context, snapshotID, filename string, stdout io.Writer) error
 	// ContainerRunning reports whether a container is currently running.
@@ -318,6 +320,7 @@ func runVolumeRestore(
 
 	runOpts := restore.Options{
 		SnapshotID: snap.ID,
+		SourcePath: volumePath(snap),
 		Filename:   "",
 		Container:  opts.Container,
 		TargetPath: opts.To,
@@ -348,6 +351,16 @@ func runVolumeRestore(
 	}
 
 	return nil
+}
+
+// volumePath returns the path of the volume in snap. A snapshot of conba has one
+// path. Others are restored as a whole.
+func volumePath(snap restic.Snapshot) string {
+	if len(snap.Paths) != 1 {
+		return ""
+	}
+
+	return snap.Paths[0]
 }
 
 // distinctVolumes returns the sorted set of volume=<name> values across
@@ -440,6 +453,7 @@ func runStreamRestore(
 
 	runOpts := restore.Options{
 		SnapshotID: snap.ID,
+		SourcePath: "",
 		Filename:   snap.Paths[0],
 		Container:  opts.Container,
 		TargetPath: "",
@@ -633,9 +647,9 @@ func (p *productionRestoreDeps) Snapshots(
 
 // Restore implements RestoreCoreDeps.
 func (p *productionRestoreDeps) Restore(
-	ctx context.Context, snapshotID, targetPath string, dryRun bool,
+	ctx context.Context, snapshotID, sourcePath, targetPath string, dryRun bool,
 ) error {
-	err := p.client.Restore(ctx, snapshotID, targetPath, dryRun)
+	err := p.client.Restore(ctx, snapshotID, sourcePath, targetPath, dryRun)
 	if err != nil {
 		return fmt.Errorf("restic restore: %w", err)
 	}
