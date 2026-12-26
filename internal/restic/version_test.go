@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -240,6 +241,11 @@ func writeProbeScript(t *testing.T, body string) string {
 	t.Helper()
 
 	path := filepath.Join(t.TempDir(), "restic")
+
+	// A process forked while the file is open for writing would inherit it, and
+	// running the script would then fail with "text file busy".
+	syscall.ForkLock.RLock()
+	defer syscall.ForkLock.RUnlock()
 
 	//nolint:gosec // the fixture must be executable for the probe to run it
 	err := os.WriteFile(path, []byte("#!/bin/sh\n"+body), 0o700)

@@ -1,6 +1,7 @@
 package cli_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"testing"
@@ -83,6 +84,11 @@ func TestExitCode_Preconditions(t *testing.T) {
 			name: "invalid output format",
 			err:  fmt.Errorf("load config: %w", report.ErrInvalidMode),
 			want: 1,
+		},
+		{
+			name: "interrupt is fatal",
+			err:  fmt.Errorf("backup interrupted: %w", context.Canceled),
+			want: 3,
 		},
 		{
 			name: "unclassified error is fatal",

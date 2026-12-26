@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"time"
 
 	"github.com/lazybytez/conba/internal/config"
 	"go.uber.org/zap"
@@ -15,6 +16,9 @@ import (
 
 // ErrResticFailed indicates a restic subprocess exited with a non-zero status.
 var ErrResticFailed = errors.New("restic command failed")
+
+// interruptGrace is how long restic may take to clean up after an interrupt.
+const interruptGrace = 10 * time.Second
 
 // Client wraps restic CLI invocations as subprocess calls.
 type Client struct {
@@ -38,6 +42,18 @@ func New(cfg config.ResticConfig, logger *zap.Logger) (*Client, error) {
 	}, nil
 }
 
+// command prepares a restic call. Cancelling ctx interrupts restic, so that it
+// can remove its lock, and kills it after interruptGrace.
+func (c *Client) command(ctx context.Context, args []string) *exec.Cmd {
+	//nolint:gosec // binary path from operator config, not user input
+	cmd := exec.CommandContext(ctx, c.binary, args...)
+	cmd.Env = c.env
+	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
+	cmd.WaitDelay = interruptGrace
+
+	return cmd
+}
+
 // run executes restic with the given argv and no stdin, returning its stdout.
 func (c *Client) run(ctx context.Context, args []string) ([]byte, error) {
 	return c.runWithStdin(ctx, args, nil)
@@ -48,9 +64,7 @@ func (c *Client) run(ctx context.Context, args []string) ([]byte, error) {
 // classified as ErrResticFailed, with restic's stderr logged and included in
 // the error.
 func (c *Client) runWithStdin(ctx context.Context, args []string, stdin io.Reader) ([]byte, error) {
-	//nolint:gosec // binary path from operator config, not user input
-	cmd := exec.CommandContext(ctx, c.binary, args...)
-	cmd.Env = c.env
+	cmd := c.command(ctx, args)
 	cmd.Stdin = stdin
 
 	out, err := cmd.Output()
@@ -79,9 +93,7 @@ func (c *Client) runWithStdin(ctx context.Context, args []string, stdin io.Reade
 // directly into the supplied writer. Stderr is buffered and surfaced
 // in the same format as run when the subprocess exits non-zero.
 func (c *Client) runStreaming(ctx context.Context, args []string, stdout io.Writer) error {
-	//nolint:gosec // binary path from operator config, not user input
-	cmd := exec.CommandContext(ctx, c.binary, args...)
-	cmd.Env = c.env
+	cmd := c.command(ctx, args)
 	cmd.Stdout = stdout
 
 	var stderr bytes.Buffer

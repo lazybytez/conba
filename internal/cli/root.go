@@ -4,8 +4,11 @@ package cli
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/lazybytez/conba/internal/config"
 	"github.com/lazybytez/conba/internal/logging"
@@ -76,8 +79,15 @@ func NewRootCommand() *cobra.Command {
 }
 
 // execute builds the root command, runs it and returns the command that ran.
+// The first SIGINT or SIGTERM cancels its context, the second one kills conba.
 func execute() (*cobra.Command, error) {
-	cmd, err := NewRootCommand().ExecuteC()
+	//nolint:forbidigo // this is the root context
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	context.AfterFunc(ctx, stop)
+
+	cmd, err := NewRootCommand().ExecuteContextC(ctx)
 	if err != nil {
 		return cmd, fmt.Errorf("executing command: %w", err)
 	}

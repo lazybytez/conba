@@ -2,6 +2,7 @@ package cli
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -75,7 +76,7 @@ func failureMode(cmd *cobra.Command) report.Mode {
 // exitCode maps err to a process exit code: exitUsage for
 // config/precondition errors, exitPartialFail when a backup/forget cycle
 // had at least one success alongside failures, and exitFatal for a total
-// failure or any unclassified error.
+// failure, an interrupt by SIGINT or SIGTERM, or any unclassified error.
 func exitCode(err error) int {
 	var (
 		backupErr *backup.RunError
@@ -83,6 +84,8 @@ func exitCode(err error) int {
 	)
 
 	switch {
+	case errors.Is(err, context.Canceled):
+		return exitFatal
 	case errors.As(err, &backupErr):
 		return targetsExitCode(backupErr.Succeeded)
 	case errors.As(err, &forgetErr):
