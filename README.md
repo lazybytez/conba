@@ -144,7 +144,7 @@ Configure per-container behavior with Docker labels:
 
 | Label | Values | Default | Description |
 |-------|--------|---------|-------------|
-| `conba.enabled` | `true`, `false` | — | Override include/exclude filters |
+| `conba.enabled` | `true`, `false` | — | `false` always excludes the container. `true` includes it even when it is not in `discovery.include` or when `opt_in_only` is set. A match in `discovery.exclude` always wins. |
 | `conba.retention` | `Nd,Nw,Nm,Ny` | global | Override the global `retention:` policy for this container. Suffix-tagged, comma-separated, order-agnostic, case-insensitive. Example: `conba.retention: "7d,4w,6m,2y"`. Suffixes: `d` daily, `w` weekly, `m` monthly, `y` yearly. Missing components default to 0. |
 | `conba.exclude-volumes` | comma-separated | — | Comma-separated list matched against `Mount.Name`. For named volumes that's the volume name; for bind mounts it's the host source path (which is rarely portable across hosts — prefer `conba.exclude-mount-destinations` for bind mounts). |
 | `conba.exclude-bind-mounts` | `true`, `false` | `false` | Set to `true` on a container to exclude all of its bind-mounted paths from backup. Named volumes on the same container are not affected. Default: false (bind mounts are eligible). |

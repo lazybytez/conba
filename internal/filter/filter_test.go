@@ -87,30 +87,51 @@ func TestApply_DisabledByLabel(t *testing.T) {
 	}
 }
 
-func TestApply_EnabledOverridesExcludeList(t *testing.T) {
+func TestApply_ExcludeListBeatsEnabledLabel(t *testing.T) {
 	t.Parallel()
 
 	labels := map[string]string{filter.LabelEnabled: filter.LabelValueTrue}
-	targets := []discovery.Target{
-		makeTarget("c1", "app", labels, "data", "/data"),
+	target := makeTarget("abc123", "app", labels, "data", "/data")
+
+	lists := map[string]config.FilterList{
+		"app":  {Names: []string{"app"}, NamePatterns: nil, IDs: nil, IDPatterns: nil},
+		"^ap":  {Names: nil, NamePatterns: []string{"^ap"}, IDs: nil, IDPatterns: nil},
+		"^abc": {Names: nil, NamePatterns: nil, IDs: nil, IDPatterns: []string{"^abc"}},
 	}
 
-	cfg := config.DiscoveryConfig{
-		OptInOnly: false,
-		Include:   config.FilterList{Names: nil, NamePatterns: nil, IDs: nil, IDPatterns: nil},
-		Exclude: config.FilterList{
-			Names: []string{"app"}, NamePatterns: nil, IDs: nil, IDPatterns: nil,
-		},
+	for value, list := range lists {
+		t.Run(value, func(t *testing.T) {
+			t.Parallel()
+
+			cfg := emptyConfig()
+			cfg.Exclude = list
+
+			result := filter.Apply([]discovery.Target{target}, cfg)
+			if len(result.Excluded) != 1 {
+				t.Fatalf("want 1 excluded, got %d", len(result.Excluded))
+			}
+
+			want := "matched exclude list: " + value
+			if result.Excluded[0].Reason != want {
+				t.Errorf("reason = %q, want %q", result.Excluded[0].Reason, want)
+			}
+		})
 	}
+}
 
-	result := filter.Apply(targets, cfg)
+func TestApply_EnabledLabelBeatsIncludeList(t *testing.T) {
+	t.Parallel()
 
+	labels := map[string]string{filter.LabelEnabled: filter.LabelValueTrue}
+	target := makeTarget("abc123", "app", labels, "data", "/data")
+
+	cfg := emptyConfig()
+	cfg.Include.Names = []string{"other"}
+	cfg.OptInOnly = true
+
+	result := filter.Apply([]discovery.Target{target}, cfg)
 	if len(result.Included) != 1 {
 		t.Errorf("want 1 included, got %d", len(result.Included))
-	}
-
-	if len(result.Excluded) != 0 {
-		t.Errorf("want 0 excluded, got %d", len(result.Excluded))
 	}
 }
 
