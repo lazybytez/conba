@@ -6,6 +6,7 @@ import (
 	"github.com/lazybytez/conba/internal/discovery"
 	"github.com/lazybytez/conba/internal/filter"
 	"github.com/lazybytez/conba/internal/restic"
+	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
 
@@ -29,7 +30,8 @@ var (
 
 	PrintDryRun = printDryRun
 
-	ExitCode = exitCode
+	ExitCode    = exitCode
+	EmitVersion = emitVersion
 
 	PrintPreBackupSummary = printPreBackupSummary
 
@@ -38,6 +40,14 @@ var (
 	BuildFilterTags     = buildFilterTags
 	ReadSnapshotFilters = readSnapshotFilters
 )
+
+// VersionProbeBinary returns the restic binary the version command probes and
+// the config error it warns about.
+func VersionProbeBinary(cmd *cobra.Command) (string, error) {
+	settings, err := loadVersionSettings(cmd)
+
+	return settings.binary, err
+}
 
 // SnapshotFilters exposes the unexported snapshotFilters struct for tests.
 type SnapshotFilters = snapshotFilters
