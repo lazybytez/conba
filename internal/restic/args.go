@@ -106,11 +106,10 @@ func BuildPruneArgs() []string {
 	return []string{"prune"}
 }
 
-// BuildRestoreArgs returns the argument slice for restoring snapshotID into
-// targetPath. When dryRun is true, --dry-run is appended so restic reports
-// what it would restore without writing files.
-func BuildRestoreArgs(snapshotID string, targetPath string, dryRun bool) []string {
-	args := []string{"restore", snapshotID, "--target", targetPath}
+// BuildRestoreArgs returns the arguments to restore source into targetPath. source
+// is a snapshot ID, or "ID:directory" for the content of a directory.
+func BuildRestoreArgs(source string, targetPath string, dryRun bool) []string {
+	args := []string{"restore", source, "--target", targetPath}
 	if dryRun {
 		args = append(args, "--dry-run")
 	}

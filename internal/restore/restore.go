@@ -32,14 +32,14 @@ const (
 )
 
 // RestoreFunc is the production-wires-to-Client.Restore signature. It
-// performs a restic restore of snapshotID into targetPath and honours
-// dryRun (no files are written when true). The verbose name pairs with
+// performs a restic restore of the content of sourcePath in snapshotID into
+// targetPath and honours dryRun (no files are written when true). The verbose name pairs with
 // DumpFunc to make the two callback types unambiguous at the call site.
 //
 //nolint:revive // Paired naming with DumpFunc; the stutter is intentional.
 type RestoreFunc func(
 	ctx context.Context,
-	snapshotID, targetPath string,
+	snapshotID, sourcePath, targetPath string,
 	dryRun bool,
 ) error
 
@@ -76,6 +76,9 @@ type ContainerRuntime interface {
 type Options struct {
 	// SnapshotID is the restic snapshot to restore (already resolved).
 	SnapshotID string
+	// SourcePath is the directory or file in the snapshot whose content goes
+	// into TargetPath. Volume mode only.
+	SourcePath string
 	// Filename is the stream snapshot's stored filename. It mirrors the
 	// --stdin-filename used at backup time. Stream mode only.
 	Filename string
@@ -131,7 +134,7 @@ func RunVolume(
 			},
 		})
 
-		err := restoreFn(ctx, opts.SnapshotID, opts.TargetPath, true)
+		err := restoreFn(ctx, opts.SnapshotID, opts.SourcePath, opts.TargetPath, true)
 		if err != nil {
 			return fmt.Errorf("dry-run volume restore: %w", err)
 		}
@@ -146,7 +149,7 @@ func RunVolume(
 		}
 	}
 
-	err := restoreFn(ctx, opts.SnapshotID, opts.TargetPath, false)
+	err := restoreFn(ctx, opts.SnapshotID, opts.SourcePath, opts.TargetPath, false)
 	if err != nil {
 		return fmt.Errorf("volume restore: %w", err)
 	}
