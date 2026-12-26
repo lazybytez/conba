@@ -61,7 +61,6 @@ COPY --link --chmod=755 ${TARGETPLATFORM}/conba ./conba
 COPY --from=restic --link --chmod=755 /usr/bin/restic /usr/local/bin/restic
 COPY --link licenses /usr/share/licenses/conba
 COPY --from=restic-licenses --link /licenses /usr/share/licenses/restic
-COPY --link devops/licenses /usr/share/licenses/alpine
 COPY --from=license-texts --link \
     /usr/share/spdx/text/Apache-2.0.txt \
     /usr/share/spdx/text/GPL-2.0-only.txt \

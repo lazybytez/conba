@@ -51,7 +51,6 @@ dockers_v2:
       - '{{ if contains .Env.IMAGE_ARCHS "amd64" }}linux/amd64{{ end }}'
       - '{{ if contains .Env.IMAGE_ARCHS "arm64" }}linux/arm64{{ end }}'
     extra_files:
-      - devops/licenses
       - licenses
     build_args:
       go_licenses_version: "{{ .Env.GO_LICENSES_VERSION }}"

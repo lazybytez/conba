@@ -70,7 +70,7 @@ Every push to `main` publishes the image `ghcr.io/lazybytez/conba:edge`. A tag s
 binaries for Linux. GoReleaser builds everything. `task release:snapshot` does the same without
 publishing, and `task docker:build` only builds the image for your platform.
 
-The image and the archives contain the licenses of all included software. The build collects
-them with `go-licenses` and fails when the license of a Go module is unknown or not allowed.
+The image and the archives contain the licenses of conba, restic and their Go modules. The build
+collects them with `go-licenses` and fails when the license of a Go module is unknown or not allowed.
 
 Released images and archives also come with an SBOM, a list of all components for scanners.
