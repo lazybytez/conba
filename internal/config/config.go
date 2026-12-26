@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/lazybytez/conba/internal/report"
 	"github.com/spf13/viper"
 )
 
@@ -17,12 +18,6 @@ const (
 	LogLevelInfo  = "info"
 	LogLevelWarn  = "warn"
 	LogLevelError = "error"
-)
-
-// Supported log formats.
-const (
-	LogFormatHuman = "human"
-	LogFormatJSON  = "json"
 )
 
 // Supported runtime types.
@@ -50,9 +45,6 @@ const configLocations = "set it in the config file (pass it with -c, or place co
 // ErrInvalidLogLevel indicates a log level value that is not supported.
 var ErrInvalidLogLevel = errors.New("invalid log level")
 
-// ErrInvalidLogFormat indicates a log format value that is not supported.
-var ErrInvalidLogFormat = errors.New("invalid log format")
-
 // ErrInvalidFilterPattern indicates a regex pattern that failed to compile.
 var ErrInvalidFilterPattern = errors.New("invalid filter pattern")
 
@@ -73,6 +65,7 @@ var ErrMissingPassword = errors.New(
 // Config is the top-level configuration structure for conba.
 type Config struct {
 	Logging           LoggingConfig           `mapstructure:"logging"`
+	Output            OutputConfig            `mapstructure:"output"`
 	Runtime           RuntimeConfig           `mapstructure:"runtime"`
 	Discovery         DiscoveryConfig         `mapstructure:"discovery"`
 	Restic            ResticConfig            `mapstructure:"restic"`
@@ -164,7 +157,12 @@ type DockerConfig struct {
 
 // LoggingConfig holds logging-related configuration values.
 type LoggingConfig struct {
-	Level  string `mapstructure:"level"`
+	Level string `mapstructure:"level"`
+}
+
+// OutputConfig holds command-output rendering configuration. Format drives
+// both the result stream and the diagnostic logger encoding.
+type OutputConfig struct {
 	Format string `mapstructure:"format"`
 }
 
@@ -238,7 +236,7 @@ func readConfigFile(viperInstance *viper.Viper, cfgFile string) error {
 // silently leaves the field empty.
 func setDefaults(viperInstance *viper.Viper) {
 	viperInstance.SetDefault("logging.level", LogLevelInfo)
-	viperInstance.SetDefault("logging.format", LogFormatHuman)
+	viperInstance.SetDefault("output.format", string(report.ModeText))
 	viperInstance.SetDefault("runtime.type", RuntimeTypeDocker)
 	viperInstance.SetDefault("runtime.docker.host", DefaultDockerHost)
 	viperInstance.SetDefault("discovery.opt_in_only", false)
@@ -265,15 +263,9 @@ func (c *Config) validate() error {
 		)
 	}
 
-	switch c.Logging.Format {
-	case LogFormatHuman, LogFormatJSON:
-	default:
-		return fmt.Errorf(
-			"%w: %q must be one of %s, %s",
-			ErrInvalidLogFormat,
-			c.Logging.Format,
-			LogFormatHuman, LogFormatJSON,
-		)
+	_, err := report.ParseMode(c.Output.Format)
+	if err != nil {
+		return fmt.Errorf("output.format: %w", err)
 	}
 
 	if c.Runtime.Type != RuntimeTypeDocker {
@@ -285,7 +277,7 @@ func (c *Config) validate() error {
 		)
 	}
 
-	err := validateFilterPatterns(c.Discovery.Include)
+	err = validateFilterPatterns(c.Discovery.Include)
 	if err != nil {
 		return fmt.Errorf("discovery.include: %w", err)
 	}

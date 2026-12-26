@@ -11,7 +11,7 @@ import (
 )
 
 // TestCredentials_RepositoryPasswordStaysOutOfOutput asserts that a password
-// embedded in the repository URL never reaches stdout or stderr.
+// embedded in the repository URL never reaches stdout or stderr, in either output format.
 func TestCredentials_RepositoryPasswordStaysOutOfOutput(t *testing.T) {
 	server := httptest.NewServer(http.NotFoundHandler())
 	t.Cleanup(server.Close)
@@ -30,11 +30,11 @@ func TestCredentials_RepositoryPasswordStaysOutOfOutput(t *testing.T) {
 			dir := t.TempDir()
 			writeConfig(t, dir, configOpts{ResticRepoPath: repository})
 
-			for _, format := range []string{"human", "json"} {
+			for _, format := range []string{"text", "json"} {
 				cfg := runConfig{
 					Dir:   dir,
 					Stdin: nil,
-					Env:   append(os.Environ(), "CONBA_LOGGING_FORMAT="+format),
+					Env:   append(os.Environ(), "CONBA_OUTPUT_FORMAT="+format),
 				}
 
 				for _, command := range []string{"status", "snapshots", "verify"} {

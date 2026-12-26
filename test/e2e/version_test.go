@@ -16,4 +16,8 @@ func TestVersion_PrintsBuildInfo(t *testing.T) {
 	requireStdoutContains(t, result, "conba")
 	requireStdoutContains(t, result, "go:")
 	requireStdoutContains(t, result, "restic:")
+
+	jsonResult := runConba(t, cfg, "version", "--output", "json")
+	requireSuccess(t, jsonResult, "conba version --output json")
+	requireEvent(t, jsonResult.Stdout, "version")
 }
