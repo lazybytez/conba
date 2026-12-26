@@ -50,7 +50,8 @@ This needs Docker and [Task](https://taskfile.dev/installation/). Some Linux
 distributions install Task as `go-task`. All tasks run inside Docker containers,
 so no local Go installation is required.
 
-Create a config file (`conba.yaml`):
+Create a config file at `/etc/conba/conba.yaml` or `~/.config/conba/conba.yaml`,
+or pass any other path with `-c`. The working directory is not searched:
 
 ```yaml
 restic:
@@ -91,7 +92,7 @@ against the host's Docker daemon without installing the binary:
 ```sh
 docker run --rm -it \
   --hostname "$(hostname)" \
-  -v "$PWD/conba-config.test.yaml:/app/conba.yaml:ro" \
+  -v "$PWD/conba-config.test.yaml:/etc/conba/conba.yaml:ro" \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v /var/lib/docker/volumes:/var/lib/docker/volumes:ro \
   -v /tmp/conba-restic-test-repo:/tmp/conba-restic-test-repo \
@@ -106,8 +107,7 @@ lets conba discover running containers; `/var/lib/docker/volumes` exposes
 the actual volume contents so they can be read for snapshotting;
 `/tmp/conba-restic-test-repo` is the writable local restic repository
 (matching `restic.repository` in the test config); and the config is
-mounted to `/app/conba.yaml`, the default lookup path inside the image's
-working directory.
+mounted to `/etc/conba/conba.yaml`, which conba reads by default.
 
 ### Backing up bind mounts
 
