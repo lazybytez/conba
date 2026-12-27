@@ -29,6 +29,19 @@ type MountInfo struct {
 	Source      string // host filesystem path
 	Destination string // container mount path
 	ReadOnly    bool
+	// Network names the network storage that a volume is on, for example "nfs".
+	// It is empty for a local volume.
+	Network string
+}
+
+// SkipReason tells why the mount is not backed up although it is selected. It is
+// empty when there is no reason.
+func (m MountInfo) SkipReason() string {
+	if m.Network == "" {
+		return ""
+	}
+
+	return "on network storage (" + m.Network + ")"
 }
 
 // Runtime abstracts container runtime operations.

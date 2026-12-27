@@ -305,22 +305,13 @@ func runTarget(
 	reporter report.Reporter,
 	totals *counts,
 ) {
+	reason := target.Mount.SkipReason()
 	if target.Mount.Source == "" {
-		reporter.Emit(report.Event{
-			Level: report.LevelWarn,
-			Style: report.StyleWarning,
-			Name:  eventTarget,
-			Message: fmt.Sprintf(
-				"skipping %s/%s: no source path", target.Container.Name, target.Mount.Name,
-			),
-			Fields: []report.Field{
-				report.F("container", target.Container.Name),
-				report.F("volume", target.Mount.Name),
-				report.F("outcome", "skipped"),
-				report.F("reason", "no source path"),
-			},
-		})
+		reason = "no source path"
+	}
 
+	if reason != "" {
+		warnSkipped(reporter, target, reason)
 		totals.add(outcomeSkipped)
 
 		return
@@ -378,6 +369,23 @@ func emitSuccess(
 
 // reportTargetError emits the warn (source unreadable) or error (failure)
 // event for a failed backupFn call and returns the matching outcome.
+func warnSkipped(reporter report.Reporter, target discovery.Target, reason string) {
+	reporter.Emit(report.Event{
+		Level: report.LevelWarn,
+		Style: report.StyleWarning,
+		Name:  eventTarget,
+		Message: fmt.Sprintf(
+			"skipping %s/%s: %s", target.Container.Name, target.Mount.Name, reason,
+		),
+		Fields: []report.Field{
+			report.F("container", target.Container.Name),
+			report.F("volume", target.Mount.Name),
+			report.F("outcome", "skipped"),
+			report.F("reason", reason),
+		},
+	})
+}
+
 func reportTargetError(
 	reporter report.Reporter,
 	target discovery.Target,

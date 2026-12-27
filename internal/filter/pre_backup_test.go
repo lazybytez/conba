@@ -24,6 +24,7 @@ func makePreBackupTarget(labels map[string]string) discovery.Target {
 			Source:      "",
 			Destination: "/data",
 			ReadOnly:    false,
+			Network:     "",
 		},
 	}
 }

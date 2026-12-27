@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"strings"
@@ -29,6 +30,7 @@ type planStep struct {
 	action planAction
 	target discovery.Target
 	spec   filter.Spec
+	reason string
 	err    error
 }
 
@@ -40,27 +42,35 @@ func planGroup(group []discovery.Target, preBackupEnabled bool) []planStep {
 
 	switch {
 	case !preBackupEnabled || (err == nil && !hasSpec):
-		return planVolumes(group, planBackup)
+		return planVolumes(group, "")
 	case err != nil:
-		return []planStep{{action: planFail, target: first, spec: spec, err: err}}
+		return []planStep{{action: planFail, target: first, spec: spec, reason: "", err: err}}
 	}
 
-	command := planStep{action: planRunCommand, target: first, spec: spec, err: nil}
+	command := planStep{action: planRunCommand, target: first, spec: spec, reason: "", err: nil}
 
-	volumes := planBackup
+	replaced := ""
 	if spec.Mode == filter.ModeReplace {
-		volumes = planSkip
+		replaced = reasonReplaced
 	}
 
-	return append([]planStep{command}, planVolumes(group, volumes)...)
+	return append([]planStep{command}, planVolumes(group, replaced)...)
 }
 
-func planVolumes(group []discovery.Target, action planAction) []planStep {
+// planVolumes plans a backup of each volume. A non-empty skipReason skips all.
+func planVolumes(group []discovery.Target, skipReason string) []planStep {
 	steps := make([]planStep, 0, len(group))
 
 	for _, target := range group {
+		reason := cmp.Or(skipReason, target.Mount.SkipReason())
+
+		action := planBackup
+		if reason != "" {
+			action = planSkip
+		}
+
 		//nolint:exhaustruct_v5 // only a command has a spec, only a failure an error
-		steps = append(steps, planStep{action: action, target: target})
+		steps = append(steps, planStep{action: action, target: target, reason: reason})
 	}
 
 	return steps
@@ -78,7 +88,7 @@ func (s planStep) fields() []report.Field {
 			report.F("command", s.spec.Command), report.F("mode", string(s.spec.Mode)))
 	case planSkip:
 		return append(fields,
-			report.F("volume", s.target.Mount.Name), report.F("reason", reasonReplaced))
+			report.F("volume", s.target.Mount.Name), report.F("reason", s.reason))
 	case planFail:
 		return append(fields, report.F("error", s.err.Error()))
 	case planBackup:
@@ -94,7 +104,7 @@ func (s planStep) text(hostname string) string {
 	case planRunCommand:
 		return fmt.Sprintf("would run: %s in %s\n", s.spec.Command, container.Name)
 	case planSkip:
-		return fmt.Sprintf("would skip: %s/%s: %s\n", container.Name, mount.Name, reasonReplaced)
+		return fmt.Sprintf("would skip: %s/%s: %s\n", container.Name, mount.Name, s.reason)
 	case planFail:
 		return fmt.Sprintf("would fail: %s: invalid pre-backup labels: %v\n", container.Name, s.err)
 	case planBackup:

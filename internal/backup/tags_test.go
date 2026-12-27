@@ -25,6 +25,7 @@ func TestBuildTags_Volume(t *testing.T) {
 			Source:      "/var/lib/docker/volumes/data/_data",
 			Destination: "/data",
 			ReadOnly:    false,
+			Network:     "",
 		},
 	}
 
@@ -63,6 +64,7 @@ func TestBuildTags_Bind(t *testing.T) {
 			Source:      "/host/data",
 			Destination: "/mnt/data",
 			ReadOnly:    false,
+			Network:     "",
 		},
 	}
 
@@ -101,6 +103,7 @@ func TestBuildTags_EmptyHostname(t *testing.T) {
 			Source:      "",
 			Destination: "/logs",
 			ReadOnly:    false,
+			Network:     "",
 		},
 	}
 
@@ -131,6 +134,7 @@ func TestBuildTags_NoKindTag(t *testing.T) {
 			Source:      "/var/lib/docker/volumes/data/_data",
 			Destination: "/data",
 			ReadOnly:    false,
+			Network:     "",
 		},
 	}
 
@@ -230,6 +234,7 @@ func volumeTarget(container, volume string) discovery.Target {
 			Source:      "/src",
 			Destination: "/dst",
 			ReadOnly:    false,
+			Network:     "",
 		},
 	}
 }
@@ -294,6 +299,7 @@ func TestBuildTags_SpecialChars(t *testing.T) {
 			Source:      "/var/lib/docker/volumes/db_data-main/_data",
 			Destination: "/var/lib/db",
 			ReadOnly:    false,
+			Network:     "",
 		},
 	}
 
