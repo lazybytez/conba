@@ -1,3 +1,6 @@
+# The system of the runtime image: alpine or debian
+ARG flavor=alpine
+
 # Stage 0a: Source the pinned restic binary
 FROM docker.io/restic/restic:0.20.0 AS restic
 
@@ -21,10 +24,6 @@ RUN export CGO_ENABLED=0 GOARCH=${TARGETARCH} GOFLAGS=-tags=selfupdate,disable_g
     done && \
     install -D -m 644 "$(go env GOROOT)/LICENSE" /licenses/go/LICENSE
 
-FROM docker.io/library/alpine:3.25 AS license-texts
-
-RUN apk add --no-cache spdx-licenses-text
-
 # Stage 0b: Source the pinned Docker CLI binary (and the compose plugin)
 FROM docker.io/library/docker:29.10.2-cli AS docker-cli
 
@@ -45,13 +44,34 @@ RUN go install gotest.tools/gotestsum@${gotestsum_version} && \
     docker --version && \
     docker compose version
 
-# Stage 2: Minimal runtime image. GoReleaser builds it and adds the conba binary.
-# Runs as root: conba needs access to the Docker socket (root:docker 660)
-# and /var/lib/docker/volumes (root-owned) to snapshot container volumes.
-FROM docker.io/library/alpine:3.25 AS base
+# Stage 2a: Alpine with the license texts that its packages do not contain
+FROM docker.io/library/alpine:3.25 AS license-texts
+
+RUN apk add --no-cache spdx-licenses-text
+
+FROM docker.io/library/alpine:3.25 AS runtime-alpine
 
 RUN apk add --no-cache tini && \
     rm -rf /var/cache/apk/* /tmp/*
+
+COPY --from=license-texts --link \
+    /usr/share/spdx/text/Apache-2.0.txt \
+    /usr/share/spdx/text/GPL-2.0-only.txt \
+    /usr/share/spdx/text/MPL-2.0.txt \
+    /usr/share/spdx/text/Zlib.txt \
+    /usr/share/licenses/alpine/
+
+# Stage 2b: Debian
+FROM docker.io/library/debian:13-slim AS runtime-debian
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates tini && \
+    rm -rf /var/lib/apt/lists/* /var/cache/apt/* /var/log/apt /var/log/dpkg.log
+
+# Stage 3: Minimal runtime image. GoReleaser builds it and adds the conba binary.
+# Runs as root: conba needs access to the Docker socket (root:docker 660)
+# and /var/lib/docker/volumes (root-owned) to snapshot container volumes.
+FROM runtime-${flavor} AS base
 
 ARG TARGETPLATFORM
 
@@ -61,12 +81,6 @@ COPY --link --chmod=755 ${TARGETPLATFORM}/conba ./conba
 COPY --from=restic --link --chmod=755 /usr/bin/restic /usr/local/bin/restic
 COPY --link licenses /usr/share/licenses/conba
 COPY --from=restic-licenses --link /licenses /usr/share/licenses/restic
-COPY --from=license-texts --link \
-    /usr/share/spdx/text/Apache-2.0.txt \
-    /usr/share/spdx/text/GPL-2.0-only.txt \
-    /usr/share/spdx/text/MPL-2.0.txt \
-    /usr/share/spdx/text/Zlib.txt \
-    /usr/share/licenses/alpine/
 
 LABEL org.opencontainers.image.title="conba"
 LABEL org.opencontainers.image.description="A simple restic-based container volume backup tool"
@@ -76,4 +90,4 @@ LABEL org.opencontainers.image.licenses="MIT"
 
 ENV RESTIC_CACHE_DIR=/var/cache/restic
 
-ENTRYPOINT ["/sbin/tini", "--", "/app/conba"]
+ENTRYPOINT ["tini", "--", "/app/conba"]

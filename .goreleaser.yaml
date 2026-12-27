@@ -39,7 +39,9 @@ checksum:
   name_template: checksums.txt
 
 dockers_v2:
-  - dockerfile: Containerfile
+  - &image
+    id: alpine
+    dockerfile: Containerfile
     images:
       - "{{ .Env.IMAGE_NAME }}"
     # Empty tags are left out.
@@ -52,13 +54,22 @@ dockers_v2:
       - '{{ if contains .Env.IMAGE_ARCHS "arm64" }}linux/arm64{{ end }}'
     extra_files:
       - licenses
-    build_args:
+    build_args: &build_args
       go_licenses_version: "{{ .Env.GO_LICENSES_VERSION }}"
       restic_version: "{{ .Env.RESTIC_VERSION }}"
     labels:
       org.opencontainers.image.created: "{{ .Date }}"
       org.opencontainers.image.revision: "{{ .FullCommit }}"
       org.opencontainers.image.version: "{{ .Tag }}"
+  - <<: *image
+    id: debian
+    tags:
+      - "{{ .Tag }}-debian"
+      - '{{ if not (or (eq .Tag "edge") .Prerelease) }}v{{ .Major }}.{{ .Minor }}-debian{{ end }}'
+      - '{{ if not (or (eq .Tag "edge") .Prerelease) }}latest-debian{{ end }}'
+    build_args:
+      <<: *build_args
+      flavor: debian
 
 changelog:
   use: github-native
