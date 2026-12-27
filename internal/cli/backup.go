@@ -11,7 +11,6 @@ import (
 	"github.com/lazybytez/conba/internal/logging"
 	"github.com/lazybytez/conba/internal/report"
 	"github.com/lazybytez/conba/internal/restic"
-	"github.com/lazybytez/conba/internal/runtime/docker"
 	"github.com/spf13/cobra"
 	"go.uber.org/zap"
 )
@@ -142,7 +141,7 @@ func executeBackup(
 	cmd *cobra.Command,
 	cfg *config.Config,
 	logger *zap.Logger,
-	runtimeClient *docker.Client,
+	runtimeClient containerRuntime,
 	targets []discovery.Target,
 	reporter report.Reporter,
 ) error {

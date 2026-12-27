@@ -18,7 +18,6 @@ import (
 	"github.com/lazybytez/conba/internal/restic"
 	"github.com/lazybytez/conba/internal/restore"
 	"github.com/lazybytez/conba/internal/runtime"
-	"github.com/lazybytez/conba/internal/runtime/docker"
 	"github.com/lazybytez/conba/internal/support/precondition"
 	"github.com/spf13/cobra"
 )
@@ -105,8 +104,8 @@ type RestoreCoreDeps interface {
 	Dump(ctx context.Context, snapshotID, filename string, stdout io.Writer) error
 	// ContainerRunning reports whether a container is currently running.
 	ContainerRunning(ctx context.Context, name string) (bool, error)
-	// Exec runs cmd inside the named container with stdin attached, via the
-	// Docker SDK exec (the runtime CommandExecer).
+	// Exec runs cmd inside the named container with stdin attached, through
+	// the container runtime.
 	Exec(
 		ctx context.Context, name string, cmd []string, stdin io.Reader, stdout io.Writer,
 	) error
@@ -162,15 +161,15 @@ func runRestore(cmd *cobra.Command, _ []string) error {
 		return fmt.Errorf("create restic client: %w", err)
 	}
 
-	dockerRT, err := docker.New(ctx, cfg.Runtime.Docker.Host)
+	runtimeClient, cleanup, err := connectRuntime(ctx, cfg, logger)
 	if err != nil {
-		return fmt.Errorf("connect to docker: %w", err)
+		return err
 	}
 
-	defer func() { _ = dockerRT.Close() }()
+	defer cleanup()
 
 	deps := &productionRestoreDeps{
-		client: client, runtime: dockerRT, hostname: cfg.Hostname,
+		client: client, runtime: runtimeClient, hostname: cfg.Hostname,
 	}
 
 	opts := RestoreCoreOptions{
@@ -624,13 +623,11 @@ func mapStreamError(err error, container string) error {
 	return fmt.Errorf("stream restore: %w", err)
 }
 
-// productionRestoreDeps wires the real restic client and docker runtime
-// behind RestoreCoreDeps. Exec runs the in-container command through the
-// Docker SDK (the runtime CommandExecer) -- the same path the backup
-// pre-backup feature uses -- so no docker CLI binary is required.
+// productionRestoreDeps wires the real restic client and container
+// runtime behind RestoreCoreDeps.
 type productionRestoreDeps struct {
 	client   *restic.Client
-	runtime  *docker.Client
+	runtime  containerRuntime
 	hostname string
 }
 
@@ -685,9 +682,7 @@ func (p *productionRestoreDeps) ContainerRunning(ctx context.Context, name strin
 	return true, nil
 }
 
-// Exec implements RestoreCoreDeps by running the in-container command
-// through the Docker SDK exec (the runtime CommandExecer), the same path
-// the backup pre-backup feature uses. A non-zero exit yields an error.
+// Exec implements RestoreCoreDeps. A command that exits non-zero is an error.
 func (p *productionRestoreDeps) Exec(
 	ctx context.Context, name string, cmd []string, stdin io.Reader, stdout io.Writer,
 ) error {

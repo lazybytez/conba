@@ -60,6 +60,14 @@ linters:
           json: snake
     depguard:
       rules:
+        runtime:
+          list-mode: lax
+          files:
+            - "**/internal/cli/*.go"
+            - "!**/internal/cli/runtime.go"
+          deny:
+            - pkg: "github.com/lazybytez/conba/internal/runtime/docker"
+              desc: "use the runtime from connectRuntime"
         main:
           list-mode: lax
           deny:
