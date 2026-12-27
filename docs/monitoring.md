@@ -9,18 +9,13 @@ Find out whether every host still makes backups, and why one does not.
 
 ## Exit codes
 
-| Code | Meaning |
-|------|---------|
-| `0` | Everything worked. |
-| `1` | The arguments or the config are wrong. Nothing was done. |
-| `2` | Some backups or retention runs failed, others worked. |
-| `3` | Everything failed, or conba was interrupted. |
-
-This is enough for a systemd timer or a cron wrapper that reports failures.
+conba exits with `0` when everything worked, `2` when only some volumes failed, and `1` or `3`
+when nothing worked. See [all exit codes](commands.md#exit-codes). A systemd service that
+ended with another code than `0` counts as failed, so `OnFailure=` can send a message.
 
 ## Status
 
-`conba status` lists the latest backup of every host in the repository:
+`conba status` lists the latest backup of [every host](several-hosts.md#see-all-hosts) in the repository:
 
 ```sh
 conba status -o json | jq -r 'select(.event == "repo.host") | [.host, .latest] | @tsv'
