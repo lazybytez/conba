@@ -32,7 +32,7 @@ func runInspect(cmd *cobra.Command, _ []string) error {
 		return errMissingConfig
 	}
 
-	runtime, cleanup, err := connectDocker(ctx, cfg, logger)
+	runtime, cleanup, err := connectRuntime(ctx, cfg, logger)
 	if err != nil {
 		return err
 	}

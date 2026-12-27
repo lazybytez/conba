@@ -11,7 +11,6 @@ import (
 	"github.com/lazybytez/conba/internal/logging"
 	"github.com/lazybytez/conba/internal/report"
 	"github.com/lazybytez/conba/internal/restic"
-	"github.com/lazybytez/conba/internal/runtime/docker"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"go.uber.org/zap"
@@ -73,8 +72,8 @@ func runRun(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 
-	// Keep the docker client open across the whole cycle: runBackupPhase wires
-	// it as the Execer so backup.Run can run pre-backup commands via the SDK.
+	// Keep the runtime open across the whole cycle: runBackupPhase wires
+	// it as the Execer so backup.Run can run pre-backup commands.
 	defer cleanup()
 
 	if len(targets) == 0 {
@@ -98,7 +97,7 @@ func runRun(cmd *cobra.Command, _ []string) error {
 // runCycle runs the backup and the forget phase. A partly failed backup does not
 // stop forget, which would otherwise never run while one target is broken.
 func runCycle(
-	req *runRequest, runtimeClient *docker.Client, targets []discovery.Target, repoExists bool,
+	req *runRequest, runtimeClient containerRuntime, targets []discovery.Target, repoExists bool,
 ) error {
 	backupErr := runBackupPhase(req, runtimeClient, targets)
 	backupState := phaseState(backupErr)
@@ -239,7 +238,7 @@ func runInitDryRun(req *runRequest) (bool, error) {
 
 func runBackupPhase(
 	req *runRequest,
-	runtimeClient *docker.Client,
+	runtimeClient containerRuntime,
 	targets []discovery.Target,
 ) error {
 	emitPhaseHeader(req.reporter, "backup")
