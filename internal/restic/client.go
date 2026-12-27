@@ -26,6 +26,7 @@ type Client struct {
 	binary      string
 	env         []string
 	lockTimeout time.Duration
+	host        string
 	logger      *zap.Logger
 }
 
@@ -41,8 +42,18 @@ func New(cfg config.ResticConfig, logger *zap.Logger) (*Client, error) {
 		binary:      cfg.Binary,
 		env:         BuildEnv(cfg, os.Environ()),
 		lockTimeout: cfg.LockTimeout,
+		host:        "",
 		logger:      logger,
 	}, nil
+}
+
+// ForHost returns a copy of the client whose backups belong to host. restic uses
+// the name of the system otherwise.
+func (c *Client) ForHost(host string) *Client {
+	client := *c
+	client.host = host
+
+	return &client
 }
 
 // command prepares a restic call. Cancelling ctx interrupts restic, so that it

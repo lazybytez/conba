@@ -54,6 +54,8 @@ Create a config file at `/etc/conba/conba.yaml` or `~/.config/conba/conba.yaml`,
 or pass any other path with `-c`. The working directory is not searched:
 
 ```yaml
+hostname: "web1"
+
 restic:
   repository: "s3:s3.amazonaws.com/my-bucket"
   password_file: "/run/secrets/restic-password"
@@ -82,6 +84,10 @@ logging:
 output:
   format: "text"
 ```
+
+`hostname` names the host in the snapshots. Without it, conba uses the host name of the
+system. Set it when conba runs in a container, because a container gets a new random name
+each time. Retention would never find the old snapshots.
 
 conba rejects a config with unknown keys, so a typo cannot go unnoticed.
 

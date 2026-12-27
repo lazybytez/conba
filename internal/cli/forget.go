@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/lazybytez/conba/internal/backup"
 	"github.com/lazybytez/conba/internal/config"
@@ -92,18 +91,13 @@ func runForget(cmd *cobra.Command, _ []string) error {
 		return fmt.Errorf("create restic client: %w", err)
 	}
 
-	hostname, err := os.Hostname()
-	if err != nil {
-		return fmt.Errorf("get hostname: %w", err)
-	}
-
 	req := &forgetRequest{
 		cmd:      cmd,
 		cfg:      cfg,
 		logger:   logger,
 		client:   client,
 		reporter: report.FromContext(ctx),
-		hostname: hostname,
+		hostname: cfg.Hostname,
 		flags:    flags,
 	}
 
