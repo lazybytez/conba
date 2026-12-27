@@ -12,6 +12,7 @@ import (
 
 	"github.com/lazybytez/conba/internal/config"
 	"github.com/lazybytez/conba/internal/support/tail"
+	"github.com/lazybytez/conba/internal/telemetry"
 	"go.uber.org/zap"
 )
 
@@ -96,7 +97,10 @@ func (c *Client) runStreaming(ctx context.Context, args []string, stdout io.Writ
 
 func (c *Client) execute(
 	ctx context.Context, args []string, stdin io.Reader, stdout io.Writer,
-) error {
+) (err error) {
+	ctx, endSpan := telemetry.StartSpan(ctx, "restic "+args[0])
+	defer func() { endSpan(err) }()
+
 	stderr := tail.NewBuffer(maxStderrCapture)
 
 	cmd := c.command(ctx, append(BuildLockArgs(c.lockTimeout), args...))
@@ -104,7 +108,7 @@ func (c *Client) execute(
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
 
-	err := cmd.Run()
+	err = cmd.Run()
 	if err == nil {
 		c.logger.Debug("restic command completed", zap.String("command", args[0]))
 

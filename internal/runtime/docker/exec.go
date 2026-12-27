@@ -11,6 +11,7 @@ import (
 
 	"github.com/lazybytez/conba/internal/runtime"
 	"github.com/lazybytez/conba/internal/support/tail"
+	"github.com/lazybytez/conba/internal/telemetry"
 )
 
 // stderrTailCap bounds the stderr captured from an exec. A chatty failing
@@ -40,7 +41,11 @@ func (c *Client) Exec(
 	cmd []string,
 	stdin io.Reader,
 	stdout io.Writer,
-) error {
+) (err error) {
+	ctx, endSpan := telemetry.StartSpan(
+		ctx, "exec in container", telemetry.KeyContainer.String(container))
+	defer func() { endSpan(err) }()
+
 	execID, err := c.createExec(ctx, container, cmd, stdin, stdout)
 	if err != nil {
 		return err
