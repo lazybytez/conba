@@ -24,7 +24,7 @@ func TestBackupFromStdin_Success(t *testing.T) {
 		t.Fatalf("init repo: %v", err)
 	}
 
-	err = client.BackupFromStdin(
+	_, err = client.BackupFromStdin(
 		context.Background(),
 		"dump.txt",
 		[]string{"test-tag"},
@@ -47,7 +47,7 @@ func TestBackupFromStdin_ReaderConsumed(t *testing.T) {
 
 	reader := &trackingReader{Reader: strings.NewReader("piped payload"), bytesRead: 0}
 
-	err = client.BackupFromStdin(
+	_, err = client.BackupFromStdin(
 		context.Background(),
 		"dump.txt",
 		[]string{"test-tag"},
@@ -67,7 +67,7 @@ func TestBackupFromStdin_RepoMissing(t *testing.T) {
 
 	client := newStreamTestClient(t)
 
-	err := client.BackupFromStdin(
+	_, err := client.BackupFromStdin(
 		context.Background(),
 		"dump.txt",
 		[]string{"test-tag"},

@@ -25,7 +25,7 @@ func TestBackup_Success(t *testing.T) {
 	dataDir := t.TempDir()
 	createTestFile(t, dataDir, "hello.txt", "hello world")
 
-	err = client.Backup(context.Background(), dataDir, []string{"test-tag"})
+	_, err = client.Backup(context.Background(), dataDir, []string{"test-tag"})
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
@@ -40,7 +40,7 @@ func TestBackup_Failure(t *testing.T) {
 	dataDir := t.TempDir()
 	createTestFile(t, dataDir, "hello.txt", "hello world")
 
-	err := client.Backup(context.Background(), dataDir, []string{"test-tag"})
+	_, err := client.Backup(context.Background(), dataDir, []string{"test-tag"})
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
@@ -58,7 +58,7 @@ func TestBackup_SourceMissing(t *testing.T) {
 
 	missingPath := filepath.Join(t.TempDir(), "does-not-exist")
 
-	err := client.Backup(context.Background(), missingPath, []string{"test-tag"})
+	_, err := client.Backup(context.Background(), missingPath, []string{"test-tag"})
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
@@ -105,7 +105,7 @@ func TestBackup_SourcePermissionDenied(t *testing.T) {
 
 	target := filepath.Join(deniedDir, "source")
 
-	err = client.Backup(context.Background(), target, []string{"test-tag"})
+	_, err = client.Backup(context.Background(), target, []string{"test-tag"})
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
