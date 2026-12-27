@@ -45,22 +45,6 @@ jobs:
       - name: Test
         run: task test
 
-  build:
-    name: Build
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Set up Task
-        uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2
-        with:
-          version: ${{ env.TASK_VERSION }}
-
-      - name: Build
-        run: task build
-
   vulncheck:
     name: Vulnerabilities
     runs-on: ubuntu-latest
