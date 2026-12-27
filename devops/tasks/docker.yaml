@@ -2,7 +2,7 @@ version: "3"
 
 tasks:
   build:
-    desc: Build the container image for the platform of the host
+    desc: Build the container images for the platform of the host
     cmds:
       - task: :release:goreleaser
         vars:
@@ -10,3 +10,4 @@ tasks:
           IMAGE_ARCHS: '{{ARCH}}'
           ARGS: release --snapshot --clean --skip=validate,archive,sbom
       - '{{.DOCKER_EXECUTABLE}} tag {{.IMAGE_NAME}}:{{.IMAGE_TAG}}-{{ARCH}} {{.IMAGE_NAME}}:{{.IMAGE_TAG}}'
+      - '{{.DOCKER_EXECUTABLE}} tag {{.IMAGE_NAME}}:{{.IMAGE_TAG}}-debian-{{ARCH}} {{.IMAGE_NAME}}:{{.IMAGE_TAG}}-debian'

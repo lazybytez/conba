@@ -68,7 +68,10 @@ See the [README](README.md) for full details.
 Every push to `main` publishes the image `ghcr.io/lazybytez/conba:edge`. A tag such as
 `v1.2.3` publishes the images `v1.2.3`, `v1.2` and `latest`, and a GitHub release with
 binaries for Linux. GoReleaser builds everything. `task release:snapshot` does the same without
-publishing, and `task docker:build` only builds the image for your platform.
+publishing, and `task docker:build` only builds the images for your platform.
+
+Each image is based on Alpine. The same image based on Debian (slim) has the suffix `-debian`,
+for example `v1.2.3-debian` or `edge-debian`.
 
 The image and the archives contain the licenses of conba, restic and their Go modules. The build
 collects them with `go-licenses` and fails when the license of a Go module is unknown or not allowed.

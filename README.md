@@ -101,7 +101,8 @@ Run a backup:
 
 After `task docker:build`, run the built image with your local (gitignored)
 config bind-mounted in. This is the recommended way to smoke-test conba
-against the host's Docker daemon without installing the binary:
+against the host's Docker daemon without installing the binary. The image is based on
+Alpine, `ghcr.io/lazybytez/conba:edge-debian` is the same based on Debian (slim):
 
 ```sh
 docker run --rm -it \
@@ -439,10 +440,13 @@ conba is released under the [MIT License](LICENSE). It is an independent project
 affiliated with restic.
 
 The container image also contains [restic](https://github.com/restic/restic), which is released
-under the BSD 2-Clause License, and packages of Alpine Linux. The licenses are in
-`/usr/share/licenses` in the image and in `licenses` in the release archives. `apk list -I` shows
-the license of each Alpine package. Their sources are in
-[aports](https://gitlab.alpinelinux.org/alpine/aports).
+under the BSD 2-Clause License, and packages of Alpine Linux or Debian. The licenses are in
+`/usr/share/licenses` in the image and in `licenses` in the release archives.
+
+- **Alpine:** `apk list -I` shows the license of each package. The sources are in
+  [aports](https://gitlab.alpinelinux.org/alpine/aports).
+- **Debian:** The licenses are in `/usr/share/doc/<package>/copyright`. The sources are on
+  [sources.debian.org](https://sources.debian.org).
 
 <!-- Badges -->
 
