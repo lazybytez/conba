@@ -101,3 +101,30 @@ func TestVersion_WarnsAboutInvalidConfig(t *testing.T) {
 	requireEvent(t, result.Stdout, "version")
 	requireEvent(t, result.Stderr, "config.invalid")
 }
+
+// TestRestic_UnusableBinaryIsUserMistake asserts commands stop before they touch
+// the repository when restic is missing or too old, and say what to do.
+func TestRestic_UnusableBinaryIsUserMistake(t *testing.T) {
+	dir := t.TempDir()
+	writeConfig(t, dir, configOpts{ResticRepoPath: filepath.Join(dir, "repo")})
+
+	oldRestic := filepath.Join(dir, "restic-old")
+
+	//nolint:gosec // the fixture must be executable
+	err := os.WriteFile(oldRestic, []byte("#!/bin/sh\necho restic 0.16.5 compiled\n"), 0o700)
+	if err != nil {
+		t.Fatalf("write fake restic: %v", err)
+	}
+
+	for binary, want := range map[string]string{
+		missingResticBinary: "install restic or set restic.binary",
+		oldRestic:           "conba needs 0.17.0 or newer",
+	} {
+		env := append(os.Environ(), "CONBA_RESTIC_BINARY="+binary)
+
+		result := runConba(t, runConfig{Dir: dir, Stdin: nil, Env: env}, "init")
+		if result.ExitCode != 1 || !strings.Contains(result.Stderr, want) {
+			t.Errorf("exit code %d, stderr %q, want 1 and %q", result.ExitCode, result.Stderr, want)
+		}
+	}
+}

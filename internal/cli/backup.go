@@ -146,7 +146,7 @@ func executeBackup(
 	targets []discovery.Target,
 	reporter report.Reporter,
 ) error {
-	client, err := restic.New(cfg.Restic, logger)
+	client, err := restic.Open(cmd.Context(), cfg.Restic, logger)
 	if err != nil {
 		return fmt.Errorf("create restic client: %w", err)
 	}

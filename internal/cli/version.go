@@ -5,8 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
-	"os/exec"
 	"time"
 
 	"github.com/lazybytez/conba/internal/build"
@@ -133,6 +131,17 @@ func emitVersion(
 		return
 	}
 
+	if restic.IsTooOld(installed) {
+		reporter.Warn("restic.version_unsupported",
+			fmt.Sprintf("restic %s is too old, conba needs %s or newer.",
+				installed, restic.MinimumVersion),
+			report.F("installed", installed),
+			report.F("minimum", restic.MinimumVersion),
+		)
+
+		return
+	}
+
 	match, ok := restic.VersionsCompatible(installed, recommended)
 	if ok && !match {
 		reporter.Warn("restic.version_mismatch",
@@ -154,18 +163,11 @@ func resticStatusLabel(detectErr error) string {
 	switch {
 	case errors.Is(detectErr, restic.ErrResticVersionParse):
 		return resticUnreadableLabel
-	case resticBinaryAbsent(detectErr):
+	case restic.IsNotFound(detectErr):
 		return resticMissingLabel
 	default:
 		return resticNotRunnableLabel
 	}
-}
-
-// resticBinaryAbsent reports whether a probe failure means there is no binary
-// at all: an unresolvable name, or a path with nothing behind it. Permission
-// denials, non-zero exits, and timeouts all come from a binary that is there.
-func resticBinaryAbsent(detectErr error) bool {
-	return errors.Is(detectErr, exec.ErrNotFound) || errors.Is(detectErr, fs.ErrNotExist)
 }
 
 // resticProbeFailure returns the event name and warning text for a probe
@@ -178,7 +180,7 @@ func resticProbeFailure(binary string, detectErr error) (string, string) {
 			"restic at %q ran but its version output could not be read.",
 			binary,
 		)
-	case resticBinaryAbsent(detectErr):
+	case restic.IsNotFound(detectErr):
 		return "restic.not_found", fmt.Sprintf(
 			"restic was not found (probed %q); conba needs restic to run.",
 			binary,
