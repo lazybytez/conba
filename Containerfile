@@ -74,6 +74,9 @@ LABEL org.opencontainers.image.vendor="Lazy Bytez"
 LABEL org.opencontainers.image.source="https://github.com/lazybytez/conba"
 LABEL org.opencontainers.image.licenses="MIT"
 
+# Keeps conba from backing up its own container.
+LABEL conba.enabled="false"
+
 ENV RESTIC_CACHE_DIR=/var/cache/restic
 
 ENTRYPOINT ["/sbin/tini", "--", "/app/conba"]
