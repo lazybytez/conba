@@ -124,6 +124,9 @@ the actual volume contents so they can be read for snapshotting;
 (matching `restic.repository` in the test config); and the config is
 mounted to `/etc/conba/conba.yaml`, which conba reads by default.
 
+For an SFTP repository, also mount a directory with the SSH key and a `known_hosts` file that
+contains the server, for example with `-v /root/.ssh:/root/.ssh:ro`. The files must belong to root.
+
 ### Backing up bind mounts
 
 Two things to know about bind mounts:

@@ -51,7 +51,8 @@ RUN apk add --no-cache spdx-licenses-text
 
 FROM docker.io/library/alpine:3.25 AS runtime-alpine
 
-RUN apk add --no-cache tini && \
+# restic needs the SSH client for SFTP repositories.
+RUN apk add --no-cache openssh-client-default tini && \
     rm -rf /var/cache/apk/* /tmp/*
 
 COPY --from=license-texts --link \
@@ -64,8 +65,9 @@ COPY --from=license-texts --link \
 # Stage 2b: Debian
 FROM docker.io/library/debian:13-slim AS runtime-debian
 
+# restic needs the SSH client for SFTP repositories.
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends ca-certificates tini && \
+    apt-get install -y --no-install-recommends ca-certificates openssh-client tini && \
     rm -rf /var/lib/apt/lists/* /var/cache/apt/* /var/log/apt /var/log/dpkg.log
 
 # Stage 3: Minimal runtime image. GoReleaser builds it and adds the conba binary.
