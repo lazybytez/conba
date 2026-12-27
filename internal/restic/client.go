@@ -121,7 +121,7 @@ func (c *Client) execute(
 	}
 
 	text := sanitizeStderr(stderr.Bytes(), stderr.Truncated())
-	c.logger.Warn("restic stderr", zap.String("stderr", text), zap.String("command", args[0]))
+	c.logger.Debug("restic stderr", zap.String("stderr", text), zap.String("command", args[0]))
 
 	return &commandError{command: args[0], exitCode: exitErr.ExitCode(), stderr: text}
 }
