@@ -34,7 +34,11 @@ func runStatus(cmd *cobra.Command, _ []string) error {
 		return errMissingConfig
 	}
 
-	client, err := restic.Open(cmd.Context(), cfg.Restic, logger)
+	// A locked repository is a status of its own, so do not wait for the lock.
+	resticCfg := cfg.Restic
+	resticCfg.LockTimeout = 0
+
+	client, err := restic.Open(cmd.Context(), resticCfg, logger)
 	if err != nil {
 		return fmt.Errorf("create restic client: %w", err)
 	}

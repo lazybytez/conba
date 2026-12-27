@@ -23,9 +23,10 @@ const interruptGrace = 10 * time.Second
 
 // Client wraps restic CLI invocations as subprocess calls.
 type Client struct {
-	binary string
-	env    []string
-	logger *zap.Logger
+	binary      string
+	env         []string
+	lockTimeout time.Duration
+	logger      *zap.Logger
 }
 
 // New creates a restic client from the given configuration and logger.
@@ -37,9 +38,10 @@ func New(cfg config.ResticConfig, logger *zap.Logger) (*Client, error) {
 	}
 
 	return &Client{
-		binary: cfg.Binary,
-		env:    BuildEnv(cfg, os.Environ()),
-		logger: logger,
+		binary:      cfg.Binary,
+		env:         BuildEnv(cfg, os.Environ()),
+		lockTimeout: cfg.LockTimeout,
+		logger:      logger,
 	}, nil
 }
 
@@ -86,7 +88,7 @@ func (c *Client) execute(
 ) error {
 	stderr := tail.NewBuffer(maxStderrCapture)
 
-	cmd := c.command(ctx, args)
+	cmd := c.command(ctx, append(BuildLockArgs(c.lockTimeout), args...))
 	cmd.Stdin = stdin
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr

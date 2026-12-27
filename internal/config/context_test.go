@@ -28,6 +28,7 @@ func TestWithConfigAndFromContext(t *testing.T) {
 			Repository:   "",
 			Password:     "",
 			PasswordFile: "",
+			LockTimeout:  0,
 			Environment:  nil,
 		},
 		Retention: config.RetentionConfig{
