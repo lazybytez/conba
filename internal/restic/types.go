@@ -25,3 +25,9 @@ type ForgetPolicy struct {
 	KeepMonthly int
 	KeepYearly  int
 }
+
+// ForgetSummary counts the snapshots that a policy keeps and removes.
+type ForgetSummary struct {
+	Kept    int
+	Removed int
+}
