@@ -33,6 +33,7 @@ var (
 // restoreCall captures arguments to a stub RestoreFunc.
 type restoreCall struct {
 	snapshotID string
+	sourcePath string
 	targetPath string
 	dryRun     bool
 	called     bool
@@ -41,13 +42,15 @@ type restoreCall struct {
 func stubRestoreFn(err error) (restore.RestoreFunc, *restoreCall) {
 	captured := &restoreCall{
 		snapshotID: "",
+		sourcePath: "",
 		targetPath: "",
 		dryRun:     false,
 		called:     false,
 	}
 
-	return func(_ context.Context, snapshotID, targetPath string, dryRun bool) error {
+	return func(_ context.Context, snapshotID, sourcePath, targetPath string, dryRun bool) error {
 		captured.snapshotID = snapshotID
+		captured.sourcePath = sourcePath
 		captured.targetPath = targetPath
 		captured.dryRun = dryRun
 		captured.called = true
@@ -162,6 +165,7 @@ func TestRunVolume_DryRunInvokesRestoreFnAndPrints(t *testing.T) {
 
 	opts := restore.Options{
 		SnapshotID: "abc123",
+		SourcePath: "",
 		Filename:   "",
 		Container:  "",
 		TargetPath: "/restore/here",
@@ -208,6 +212,7 @@ func TestRunVolume_DryRunPropagatesError(t *testing.T) {
 
 	opts := restore.Options{
 		SnapshotID: "abc",
+		SourcePath: "",
 		Filename:   "",
 		Container:  "",
 		TargetPath: "/dest",
@@ -236,6 +241,7 @@ func TestRunVolume_LiveTargetEmpty_RestoreFnInvoked(t *testing.T) {
 
 	opts := restore.Options{
 		SnapshotID: "snap1",
+		SourcePath: "",
 		Filename:   "",
 		Container:  "",
 		TargetPath: dir,
@@ -278,6 +284,7 @@ func TestRunVolume_LiveTargetNonEmpty_NoForce_ErrDestinationNotEmpty(t *testing.
 
 	opts := restore.Options{
 		SnapshotID: "snap1",
+		SourcePath: "",
 		Filename:   "",
 		Container:  "",
 		TargetPath: dir,
@@ -316,6 +323,7 @@ func TestRunVolume_LiveTargetNonEmpty_Force_RestoreFnInvoked(t *testing.T) {
 
 	opts := restore.Options{
 		SnapshotID: "snap1",
+		SourcePath: "",
 		Filename:   "",
 		Container:  "",
 		TargetPath: dir,
@@ -346,6 +354,7 @@ func TestRunVolume_LiveTargetMissing_RestoreFnInvoked(t *testing.T) {
 
 	opts := restore.Options{
 		SnapshotID: "snap1",
+		SourcePath: "",
 		Filename:   "",
 		Container:  "",
 		TargetPath: missing,
@@ -374,6 +383,7 @@ func TestRunVolume_RestoreFnError_Wrapped(t *testing.T) {
 
 	opts := restore.Options{
 		SnapshotID: "snap1",
+		SourcePath: "",
 		Filename:   "",
 		Container:  "",
 		TargetPath: dir,
@@ -406,6 +416,7 @@ func TestRunStream_ContainerNotRunning_ErrContainerNotRunning(t *testing.T) {
 
 	opts := restore.Options{
 		SnapshotID: "abc",
+		SourcePath: "",
 		Filename:   "dump.sql",
 		Container:  "mysql",
 		TargetPath: "",
@@ -442,6 +453,7 @@ func TestRunStream_ContainerRunningError_Wrapped(t *testing.T) {
 
 	opts := restore.Options{
 		SnapshotID: "abc",
+		SourcePath: "",
 		Filename:   "dump.sql",
 		Container:  "mysql",
 		TargetPath: "",
@@ -472,6 +484,7 @@ func TestRunStream_DryRun_PrintsAndDoesNotInvoke(t *testing.T) {
 
 	opts := restore.Options{
 		SnapshotID: "abc",
+		SourcePath: "",
 		Filename:   "dump.sql",
 		Container:  "mysql",
 		TargetPath: "",
@@ -511,6 +524,7 @@ func TestRunStream_LivePath_BuildsArgvAndPipesPayload(t *testing.T) {
 
 	opts := restore.Options{
 		SnapshotID: "snap-xyz",
+		SourcePath: "",
 		Filename:   "dump.sql",
 		Container:  "mysql",
 		TargetPath: "",
@@ -564,6 +578,7 @@ func TestRunStream_DumpFnError_WrappedWithDumpPhase(t *testing.T) {
 
 	opts := restore.Options{
 		SnapshotID: "snap1",
+		SourcePath: "",
 		Filename:   "dump.sql",
 		Container:  "mysql",
 		TargetPath: "",
@@ -596,6 +611,7 @@ func TestRunStream_ExecError_WrappedWithExecPhase(t *testing.T) {
 
 	opts := restore.Options{
 		SnapshotID: "snap1",
+		SourcePath: "",
 		Filename:   "dump.sql",
 		Container:  "mysql",
 		TargetPath: "",
@@ -648,6 +664,7 @@ func TestRunStream_CommandFailureIsTheCause(t *testing.T) {
 
 	err := restore.RunStream(context.Background(), restore.Options{
 		SnapshotID: "abc",
+		SourcePath: "",
 		Filename:   "dump.sql",
 		Container:  "db",
 		TargetPath: "",
