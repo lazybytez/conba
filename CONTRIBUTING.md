@@ -62,3 +62,15 @@ task go:fmt    # Format code
 ```
 
 See the [README](README.md) for full details.
+
+## Releases
+
+Every push to `main` publishes the image `ghcr.io/lazybytez/conba:edge`. A tag such as
+`v1.2.3` publishes the images `v1.2.3`, `v1.2` and `latest`, and a GitHub release with
+binaries for Linux. GoReleaser builds everything. `task release:snapshot` does the same without
+publishing, and `task docker:build` only builds the image for your platform.
+
+The image and the archives contain the licenses of conba, restic and their Go modules. The build
+collects them with `go-licenses` and fails when the license of a Go module is unknown or not allowed.
+
+Released images and archives also come with an SBOM, a list of all components for scanners.

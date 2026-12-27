@@ -1,0 +1,52 @@
+version: "3"
+
+tasks:
+  goreleaser:
+    internal: true
+    cmds:
+      - >-
+        {{.DOCKER_RUN}}
+        --group-add {{.DOCKER_SOCKET_GID}}
+        -v /var/run/docker.sock:/var/run/docker.sock
+        {{.DOCKER_ARGS}}
+        -e GITHUB_TOKEN
+        -e GO_LICENSES_VERSION={{.GO_LICENSES_VERSION}}
+        -e GORELEASER_CURRENT_TAG={{.CURRENT_TAG}}
+        -e IMAGE_ARCHS="{{.IMAGE_ARCHS}}"
+        -e IMAGE_NAME={{.IMAGE_NAME}}
+        -e RESTIC_VERSION={{.RESTIC_VERSION}}
+        {{.GORELEASER_IMAGE}}
+        {{.ARGS}}
+
+  check:
+    desc: Validate the GoReleaser config
+    cmds:
+      - task: goreleaser
+        vars: {ARGS: check}
+
+  snapshot:
+    desc: Build the archives and images of a release without publishing them
+    cmds:
+      - task: goreleaser
+        vars: {ARGS: release --snapshot --clean}
+
+  edge:
+    desc: Publish the edge image (used by CI)
+    requires:
+      vars: [GITHUB_TOKEN]
+    cmds:
+      - task: goreleaser
+        vars:
+          CURRENT_TAG: edge
+          DOCKER_ARGS: -v "{{.HOME}}/.docker:/tmp/.docker"
+          ARGS: release --clean --skip=validate,archive,sbom
+
+  publish:
+    desc: Publish the images and the GitHub release of the current tag (used by CI)
+    requires:
+      vars: [GITHUB_TOKEN]
+    cmds:
+      - task: goreleaser
+        vars:
+          DOCKER_ARGS: -v "{{.HOME}}/.docker:/tmp/.docker"
+          ARGS: release --clean

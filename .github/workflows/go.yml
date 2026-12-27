@@ -76,3 +76,24 @@ jobs:
 
       - name: Check for known vulnerabilities
         run: task go:vulncheck
+
+  release-build:
+    name: Release Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
+
+      - name: Set up Task
+        uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2
+        with:
+          version: ${{ env.TASK_VERSION }}
+
+      - name: Build archives and images
+        run: task release:snapshot
